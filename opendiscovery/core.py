@@ -54,6 +54,8 @@ def init(path):
     Path(path).parent.mkdir(parents=True,exist_ok=True)
     with contextlib.closing(db(path)) as c:
         c.execute("PRAGMA journal_mode=WAL");c.executescript(SCHEMA)
+        from . import feeds
+        feeds.init(c)
 @contextlib.contextmanager
 def tx(c):
     c.execute("BEGIN IMMEDIATE")

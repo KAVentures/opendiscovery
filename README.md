@@ -40,7 +40,7 @@ python -m opendiscovery verify-ledger
 
 The planner creates idempotent audit tasks, artifact reproducibility leads and cross-field discovery tasks based on transparent lexical title overlap. This is a conservative candidate-generation heuristic, not evidence that a relationship is novel or scientifically valid. Contributors evaluate meaningful overlap, alternative explanations, comparability and novelty through actual research.
 
-The editor UI can also create coordinated research programs with selected records.
+The editor UI can also create coordinated research programs with selected records. Operator-managed recurring metadata feeds support repeated bounded searches and task generation (see [source feeds](docs/SOURCES.md)); no AI inference is invoked automatically.
 
 ## Scientific pipeline
 
