@@ -11,5 +11,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
+      # The oldest version we promise, because it ships with macOS.
+      # A container, because GitHub's current runners no longer offer it.
+      - run: docker run --rm -v "$PWD:/repo:ro" -w /repo python:3.9-slim python -B -m unittest discover -s tests
       - run: python -m compileall -q opendiscovery
       - run: python -m opendiscovery.gitdesk missions && python -m opendiscovery.research fields
