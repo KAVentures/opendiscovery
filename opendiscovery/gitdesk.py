@@ -8,9 +8,13 @@ MARK = "opendiscovery-v1"
 ROOT = Path(__file__).resolve().parents[1]
 CONTRIBUTIONS = "research/contributions/"
 RETRACTIONS = "research/retractions/"
+PROPOSALS = "research/missions/"
+# People who may hold the same mission at once. Raising this never invalidates past reservations.
+SLOTS = 5
 # Categories that say something may be wrong in published work.
 ERRORS = {"numerical", "statistical", "methodological", "citation", "contradiction"}
-UNREVIEWED, APPROVED, NOT_CONFIRMED = "Unreviewed", "Editor approved", "Not confirmed"
+UNREVIEWED, CHECKED, DISPUTED, APPROVED, NOT_CONFIRMED, FINDING, RETRACTED = "Unreviewed", "Checked", "Disputed", "Editor approved", "Not confirmed", "Finding", "Retracted"
+BOT = "github-actions[bot]"
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 REASONS = {"time_budget", "access_blocked", "method_failed", "insufficient_evidence", "handoff", "other"}
 MAX_BYTES = 512_000
@@ -38,14 +42,14 @@ def gh(*args, data=None):
     try:
         r = subprocess.run(command, input=json.dumps(data) if data is not None else None, text=True, encoding="utf-8", capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
-        raise DeskError("GitHub CLI unavailable or timed out; use an authorized GitHub connector or offline mode") from None
+        raise DeskError("GitHub CLI unavailable or timed out; use an authorized GitHub connector or offline mode", 0) from None
     if r.returncode:
         m = re.search(r"HTTP (\d{3})", r.stderr or "")
-        raise DeskError("GitHub request failed" + (f" (HTTP {m[1]})" if m else "") + "; check existing authentication, permission and network", int(m[1]) if m else None)
+        raise DeskError("GitHub request failed" + (f" (HTTP {m[1]})" if m else "") + "; check existing authentication, permission and network", int(m[1]) if m else 0)
     try:
         return json.loads(r.stdout) if r.stdout.strip() else None
     except ValueError:
-        raise DeskError("Unexpected GitHub response") from None
+        raise DeskError("Unexpected GitHub response", 0) from None
 
 
 def pages(path):
@@ -57,6 +61,12 @@ def pages(path):
 
 def post(path, body):
     return gh(path, "--method", "POST", data=body)
+
+
+def trusted(issue):
+    """Written by a maintainer, or by this repository's own workflow after a maintainer's merge."""
+    user = issue.get("user") or {}
+    return issue.get("author_association") in TRUSTED or user.get("login") == BOT and user.get("type") == "Bot"
 
 
 def login():
@@ -135,36 +145,47 @@ def ordered(cs):
 
 
 def replay(cs, now=None):
-    """Rebuild one mission's advisory history. Only the lease holder can act on a lease."""
+    """Rebuild one mission's advisory history: up to SLOTS holders, one lease each.
+
+    Only a lease's holder can act on it.
+    """
     now = now or utc()
-    current = None
+    active = {}
     out = {"claims": [], "returns": [], "submissions": []}
     for c in ordered(cs):
         p = parse(c)
-        if not p or not actor(c):
+        who = actor(c)
+        if not p or not who:
             continue
         when = stamp(c["created_at"])
         if when > now:
             continue
-        if current and when >= current["expires"]:
-            current = None
+        active = {a: x for a, x in active.items() if when < x["expires"]}
         action = p.get("action")
-        if action == "claim" and current is None:
-            current = {"id": c["id"], "actor": actor(c), "started": when, "expires": when + dt.timedelta(hours=24)}
-            out["claims"].append(current["id"])
-        elif current and p.get("lease") == current["id"] and actor(c) == current["actor"]:
+        lease = active.get(who)
+        if action == "claim" and not lease and len(active) < SLOTS:
+            active[who] = {"id": c["id"], "actor": who, "started": when, "expires": when + dt.timedelta(hours=24)}
+            out["claims"].append(c["id"])
+        elif lease and p.get("lease") == lease["id"]:
             if action == "heartbeat":
-                current["expires"] = min(when + dt.timedelta(hours=24), current["started"] + dt.timedelta(hours=72))
+                lease["expires"] = min(when + dt.timedelta(hours=24), lease["started"] + dt.timedelta(hours=72))
             elif action == "return":
                 out["returns"].append(process_note(c, p))
-                current = None
+                del active[who]
             elif action == "submitted":
                 if type(p.get("pr")) == int:
-                    out["submissions"].append({"pr": p["pr"], "author": actor(c)})
-                current = None
-    if current and current["expires"] <= now:
-        current = None
-    return {**out, "current": current}
+                    out["submissions"].append({"pr": p["pr"], "author": who})
+                del active[who]
+    return {**out, "active": [x for x in active.values() if x["expires"] > now]}
+
+
+def held(history, account):
+    return next((x for x in history["active"] if x["actor"] == account), None)
+
+
+def history(repo, issue):
+    """Replay a listed mission issue, skipping the request when it has no comments."""
+    return replay([] if issue.get("comments") == 0 else comments(repo, issue["number"]))
 
 
 def process_note(c, p):
@@ -186,7 +207,41 @@ def process_note(c, p):
 # --- Missions and leases -----------------------------------------------------
 
 def missions():
-    return {m["id"]: m for m in research.read(ROOT / "research/missions.json")}
+    """Starter missions plus accepted proposals, one file each so proposals never conflict."""
+    found = research.read(ROOT / "research/missions.json") + [research.read(p) for p in sorted((ROOT / PROPOSALS).glob("*.json"))]
+    return {m["id"]: m for m in found}
+
+
+def validate_mission(m):
+    core.fields(m, "mission", ("id", "discipline", "kind", "question", "check", "from_pr"))
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", core.val(m.get("id"), "mission id", 60, 5)):
+        raise DeskError("Mission id must be lowercase words joined by hyphens")
+    if m.get("discipline") not in disciplines.REGISTRY or m.get("kind") not in core.KINDS:
+        raise DeskError("Unknown mission discipline or kind")
+    core.val(m.get("question"), "question", 600, 40)
+    core.val(m.get("check"), "check (how someone else could verify an answer)", 400, 20)
+    if "from_pr" in m and (type(m["from_pr"]) != int or m["from_pr"] < 1):
+        raise DeskError("from_pr must be a pull request number")
+    if ALLEGATION.search(m["question"] + "\n" + m["check"]):
+        raise DeskError("A mission asks about published work, never about misconduct or intent")
+    return m
+
+
+def validate_proposal(m, path):
+    validate_mission(m)
+    if path != f"{PROPOSALS}{m['id']}.json":
+        raise DeskError("Mission path must match its id")
+    if m["id"] in missions():
+        raise DeskError("A mission with this id already exists")
+
+
+def propose(repo, m):
+    """Suggest a mission. It joins the queue when a maintainer merges the PR."""
+    path = f"{PROPOSALS}{m['id']}.json"
+    validate_proposal(m, path)
+    origin = f" Follows up #{m['from_pr']}." if "from_pr" in m else ""
+    pr = open_data_pr(repo, repo_info(repo), "mission/" + m["id"], path, m, "Propose research mission", "Mission proposal: " + m["id"], f"Proposes a research question, not a finding.{origin} Merging adds it to the mission queue.", False)
+    return {"pr": pr["number"], "url": pr["html_url"], "status": "mission_proposed"}
 
 
 def marker(mission):
@@ -196,11 +251,12 @@ def marker(mission):
 def issues(repo):
     known = missions()
     result = {}
-    for i in pages(f"repos/{repo}/issues?state=open&per_page=100"):
+    # Oldest first, so an accidental duplicate never takes over from the original issue.
+    for i in sorted(pages(f"repos/{repo}/issues?state=open&per_page=100"), key=lambda i: i["number"]):
         if "pull_request" in i:
             continue
         m = re.search(r"<!-- opendiscovery-mission:([a-z0-9-]+) -->", i.get("body") or "")
-        if m and m[1] in known and m[1] not in result and i.get("author_association") in TRUSTED:
+        if m and m[1] in known and m[1] not in result and trusted(i):
             result[m[1]] = i
     return result
 
@@ -208,8 +264,8 @@ def issues(repo):
 def board(repo):
     out = []
     for id, i in issues(repo).items():
-        h = replay(comments(repo, i["number"]))
-        out.append({"mission": id, "issue": i["number"], "available": h["current"] is None, "candidate_prs": [x["pr"] for x in h["submissions"]]})
+        h = history(repo, i)
+        out.append({"mission": id, "issue": i["number"], "available": len(h["active"]) < SLOTS, "active": len(h["active"]), "candidate_prs": [x["pr"] for x in h["submissions"]]})
     return out
 
 
@@ -219,6 +275,8 @@ def lease_packet(repo, id, issue, lease, history):
         "repo": repo, "mission_id": id, "issue": issue, "lease": lease["id"], "github_login": lease["actor"], "mission": m,
         "discipline_rubric": disciplines.rubric([m["discipline"]]),
         "package_settings": {"field": m["discipline"], "kind": m["kind"]},
+        "others_working": len(history["active"]) - 1,
+        "advice": "Others may hold this mission too. Pick a specific example or angle that existing candidates do not cover.",
         "existing_candidates": history["submissions"],
         "prior_process_notes": history["returns"][-10:],
         "expires": lease["expires"].isoformat(), "status": "advisory_reserved",
@@ -230,35 +288,36 @@ def choose(repo, discipline=None, kind=None):
     known = missions()
     rows = []
     for id, i in issues(repo).items():
-        h = replay(comments(repo, i["number"]))
-        if h["current"] and h["current"]["actor"] == me:
+        h = history(repo, i)
+        if held(h, me):
             raise DeskError(f"You already hold mission {id} (issue #{i['number']}). Submit or return it first; use `resume` if you lost the state file")
         m = known[id]
-        if h["current"] or discipline and m["discipline"] != discipline or kind and m["kind"] != kind:
+        if len(h["active"]) >= SLOTS or discipline and m["discipline"] != discipline or kind and m["kind"] != kind:
             continue
-        rows.append((len(h["submissions"]), len(h["claims"]), id, i))
-    # Missions without a candidate first, then the least attempted.
-    for _, _, id, i in sorted(rows, key=lambda x: x[:3]):
+        rows.append((len(h["active"]), len(h["submissions"]), len(h["claims"]), id, i))
+    # Spread people out: idle missions first, then those with the fewest results and attempts.
+    for *_, id, i in sorted(rows, key=lambda x: x[:4]):
         c = note(repo, i["number"], {"action": "claim"})
         h = replay(comments(repo, i["number"]))
-        if h["current"] and h["current"]["actor"] == me and h["current"]["id"] == c["id"]:
-            return lease_packet(repo, id, i["number"], h["current"], h)
-    raise DeskError("No matching available mission or another contributor won the reservation")
+        lease = held(h, me)
+        if lease and lease["id"] == c["id"]:
+            return lease_packet(repo, id, i["number"], lease, h)
+    raise DeskError("No matching mission has a free place")
 
 
 def resume(repo):
     """Recover a lost lease file from GitHub, for example after a session restart."""
     me = login()
     for id, i in issues(repo).items():
-        h = replay(comments(repo, i["number"]))
-        if h["current"] and h["current"]["actor"] == me:
-            return lease_packet(repo, id, i["number"], h["current"], h)
+        h = history(repo, i)
+        if held(h, me):
+            return lease_packet(repo, id, i["number"], held(h, me), h)
     raise DeskError("You hold no active reservation")
 
 
 def owned(state):
-    current = replay(comments(state["repo"], state["issue"]))["current"]
-    if not current or current["id"] != state["lease"] or current["actor"] != login():
+    current = held(replay(comments(state["repo"], state["issue"])), login())
+    if not current or current["id"] != state["lease"]:
         raise DeskError("Lease expired or not owned by current authenticated GitHub account")
     return current
 
@@ -357,6 +416,8 @@ def notice(label, e):
     """Public status text. It describes the published work, never its authors."""
     text = {
         UNREVIEWED: "**Unreviewed.** An AI-assisted volunteer prepared this candidate and nobody has independently confirmed it. It may be wrong. Do not cite it as a finding.",
+        CHECKED: "**Checked, not a finding.** At least one independent reviewer reconstructed and supported this lead. A finding needs a second reviewer and an editor. Treat it as promising, not established.",
+        DISPUTED: "**Disputed.** At least one reviewer could not support this. Read the reviews before relying on it.",
         APPROVED: "**Editor approved** after independent review. It counts as a finding only once merged and only while `gitdesk gate` reports `published`.",
         NOT_CONFIRMED: "**Not confirmed.** An editor closed this candidate after review. Do not cite it as evidence of a problem in any published work.",
     }[label]
@@ -410,14 +471,14 @@ def get_candidate(repo, n):
 
 def verify_reservation(repo, pr, e):
     issue = gh(f"repos/{repo}/issues/{e['issue']}")
-    if "pull_request" in issue or marker(e["mission_id"]) not in (issue.get("body") or "") or issue.get("author_association") not in TRUSTED:
+    if "pull_request" in issue or marker(e["mission_id"]) not in (issue.get("body") or "") or not trusted(issue):
         raise DeskError("Not a recognized mission issue")
     cs = comments(repo, e["issue"])
     submitted = [c for c in cs if (parse(c) or {}).get("action") == "submitted"]
     # The submission receipt follows PR creation; exclude it from the historical lease reconstruction.
     before = [c for c in cs if not (c in submitted and parse(c).get("pr") == pr["number"])]
-    current = replay(before, stamp(pr["created_at"]))["current"]
-    if not current or current["id"] != e["lease"] or current["actor"] != actor(pr):
+    current = held(replay(before, stamp(pr["created_at"])), actor(pr))
+    if not current or current["id"] != e["lease"]:
         raise DeskError("Candidate author did not hold the recorded mission reservation")
     if [parse(c).get("pr") for c in submitted if actor(c) == actor(pr) and parse(c).get("lease") == e["lease"]] != [pr["number"]]:
         raise DeskError("Exactly one matching submission receipt is required")
@@ -546,6 +607,16 @@ def evaluate(pr, e, cs, permission):
     return result
 
 
+def level(result):
+    """The public label for a result: how far independent checking has got."""
+    fixed = {"published": FINDING, "retracted": RETRACTED, "rejected": NOT_CONFIRMED, "approved_ready_to_merge": APPROVED}
+    if result["status"] in fixed:
+        return fixed[result["status"]]
+    if result["dissent"]:
+        return DISPUTED
+    return CHECKED if result["reviews"] else UNREVIEWED
+
+
 def retraction(repo, e):
     """The retraction record on the default branch, if any. Only maintainers can merge one."""
     try:
@@ -557,8 +628,8 @@ def retraction(repo, e):
     return r
 
 
-def gate(repo, n):
-    pr, e = get_candidate(repo, n)
+def gate(repo, n, candidate=None):
+    pr, e = candidate or get_candidate(repo, n)
     verify_reservation(repo, pr, e)
     # Merging requires write access, so the merger's authority is public knowledge.
     known = {actor({"user": pr.get("merged_by")}): True} if pr.get("merged") and pr.get("merged_by") else {}
@@ -629,22 +700,32 @@ def retract(repo, n, rationale):
     return {"pr": out["number"], "url": out["html_url"], "status": "retraction_proposed"}
 
 
-def candidates(repo):
-    """Open candidates and what each one is waiting for."""
+def survey(repo, state="open", limit=None):
+    """Research PRs, newest first, with what each one is and is waiting for."""
     out = []
-    for p in pages(f"repos/{repo}/pulls?state=open&per_page=100"):
+    for p in pages(f"repos/{repo}/pulls?state={state}&per_page=100"):
+        if limit is not None and len(out) >= limit:
+            break
         n = p["number"]
         if not any(f["filename"].startswith(CONTRIBUTIONS) for f in pr_files(repo, n)):
             continue
-        row = {"pr": n, "url": p.get("html_url"), "author": actor(p)}
+        row = {"pr": n, "url": p.get("html_url"), "title": p.get("title"), "state": p.get("state"), "author": actor(p)}
         try:
-            _, e = get_candidate(repo, n)
-            s = gate(repo, n)
-            row.update(mission=e["mission_id"], status=s["status"], reviewers=s["reviewers"], reviews=len(s["reviews"]), provider=e["bundle"]["result"]["provider"])
+            pr, e = get_candidate(repo, n)
+            s = gate(repo, n, (pr, e))
+            r = e["bundle"]["result"]
+            row.update(mission=e["mission_id"], status=s["status"], level=level(s), reviewers=s["reviewers"], reviews=len(s["reviews"]), provider=r["provider"], category=r["category"], claim=r["claim"], envelope=e)
         except (ValueError, TypeError, KeyError, AttributeError) as error:
+            # A GitHub outage or rate limit is not the candidate's fault, so never report it as invalid.
+            if getattr(error, "status", None) not in (None, 404):
+                raise
             row.update(status="invalid", problem=str(error)[:200])
         out.append(row)
     return out
+
+
+def candidates(repo):
+    return [{k: v for k, v in r.items() if k not in {"envelope", "claim"}} for r in survey(repo)]
 
 
 def next_review(repo, discipline=None):
@@ -655,7 +736,8 @@ def next_review(repo, discipline=None):
             and (not discipline or known[r["mission"]]["discipline"] == discipline)]
     if not rows:
         raise DeskError("No candidate currently needs your review")
-    row = min(rows, key=lambda r: (-r["reviews"], r["pr"]))
+    # Give every lead a first check before finishing any one of them.
+    row = min(rows, key=lambda r: (r["reviews"], r["pr"]))
     _, e = get_candidate(repo, row["pr"])
     m = known[e["mission_id"]]
     return {
@@ -675,7 +757,7 @@ def parser():
     a.add_argument("--repo", default=DEFAULT)
     sub = a.add_subparsers(dest="cmd", required=True)
     sub.add_parser("missions", help="List curated missions")
-    sub.add_parser("board", help="Show which missions are available")
+    sub.add_parser("board", help="Show missions, who is on them and free places")
     sub.add_parser("candidates", help="Show open candidates and what they are waiting for")
     n = sub.add_parser("next", help="Reserve a mission, or get a candidate with --kind review")
     n.add_argument("--discipline", choices=disciplines.REGISTRY)
@@ -706,6 +788,13 @@ def parser():
     d.add_argument("pr", type=int)
     d.add_argument("reviewer")
     d.add_argument("--rationale", required=True)
+    m = sub.add_parser("propose", help="Suggest a new mission, for example to follow up a lead")
+    m.add_argument("id", help="Short name such as soil-carbon-units")
+    m.add_argument("--discipline", required=True, choices=disciplines.REGISTRY)
+    m.add_argument("--kind", required=True, choices=sorted(core.KINDS))
+    m.add_argument("--question", required=True)
+    m.add_argument("--check", required=True, help="How someone else could verify an answer")
+    m.add_argument("--from-pr", type=int, help="The lead this follows up")
     t = sub.add_parser("retract", help="Propose withdrawing a merged finding")
     t.add_argument("pr", type=int)
     t.add_argument("--rationale", required=True)
@@ -727,6 +816,9 @@ def run(args):
         return missions()
     if args.cmd == "board":
         return board(repo)
+    if args.cmd == "propose":
+        m = {k: getattr(args, k) for k in ("id", "discipline", "kind", "question", "check")}
+        return propose(repo, m if args.from_pr is None else {**m, "from_pr": args.from_pr})
     if args.cmd == "candidates":
         return candidates(repo)
     if args.cmd == "next" and args.kind == "review":

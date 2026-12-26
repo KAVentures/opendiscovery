@@ -17,6 +17,10 @@ def main():
         path = g.data_file(files, g.RETRACTIONS)
         g.validate_retraction(repo, g.pr_blob(repo, g.gh(f"repos/{repo}/pulls/{n}"), path), path)
         print("Retraction record validated. It takes effect only if a maintainer merges it.")
+    elif any(touches(f, g.PROPOSALS) for f in files):
+        path = g.data_file(files, g.PROPOSALS)
+        g.validate_proposal(g.pr_blob(repo, g.gh(f"repos/{repo}/pulls/{n}"), path), path)
+        print("Mission proposal validated. It joins the queue only if a maintainer merges it.")
     elif any(touches(f, g.CONTRIBUTIONS) for f in files):
         g.get_candidate(repo, n)
         # The submission receipt may be posted just after the PR opens. Full reservation and

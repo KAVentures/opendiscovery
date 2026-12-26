@@ -2,6 +2,7 @@
 
 ## Evidence tiers
 - Candidate: model/contributor-generated, unverified and labelled so. Candidates are public draft PRs by default, including possible errors in published work.
+- Checked lead: a candidate that at least one independent account supported and nobody disputes. Promising, never a finding; one account is weak evidence of independence.
 - Independent review: verify the source and recomputation, examine null and alternative explanations, classify as support/reject/uncertain. Accounts and provider strings cannot establish human or model independence; editor must check.
 - Published finding: a bounded evidence statement approved by an independent human editor after the configured review gate, never a claim of confirmed scientific discovery or misconduct. Hypotheses must stay labeled hypotheses until prospectively validated.
 - Retracted: retains the original record and the reason; no longer counts as a finding.
