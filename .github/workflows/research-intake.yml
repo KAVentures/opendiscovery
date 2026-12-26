@@ -1,0 +1,23 @@
+name: Research intake
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  check-contribution:
+    runs-on: ubuntu-latest
+    steps:
+      # Trusted base revision only. Never check out or execute candidate code.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate data-only candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m opendiscovery.intake_check

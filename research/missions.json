@@ -1,0 +1,8 @@
+[
+  {"id":"trial-endpoint-alignment","discipline":"medicine","kind":"audit","question":"Compare registered and reported endpoints/timepoints in a small set of openly accessible trials; explain legitimate amendments and uncertainty."},
+  {"id":"benchmark-comparability","discipline":"computer-science","kind":"replication","question":"Reconstruct a published benchmark comparison with aligned dataset splits, evaluation metrics, and conditions."},
+  {"id":"education-measurement","discipline":"education","kind":"audit","question":"Compare measurement definitions and populations across a limited set of education studies."},
+  {"id":"physical-measurement","discipline":"physics","kind":"audit","question":"Compare published measurements after units, uncertainty, calibration and physical conditions are aligned."},
+  {"id":"open-data-replication","discipline":"general","kind":"replication","question":"Reconstruct one reported result from a lawfully accessible dataset or code artifact using its published method."},
+  {"id":"cross-field-method-transfer","discipline":"general","kind":"discovery","question":"Identify and investigate a bounded possible method transfer across two disciplines; seek prior work and counterexamples."}
+]
