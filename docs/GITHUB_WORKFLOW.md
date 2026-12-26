@@ -17,11 +17,11 @@ An ordinary authenticated coding environment can use:
 python -m opendiscovery.gitdesk candidates            # what is waiting for review or an editor
 python -m opendiscovery.gitdesk next --kind review    # get one candidate to review
 python -m opendiscovery.gitdesk board
-python -m opendiscovery.gitdesk next --state .od-lease.json
+python -m opendiscovery.gitdesk next --mission MISSION_ID --state .od-lease.json
 python -m opendiscovery.gitdesk heartbeat --state .od-lease.json
 python -m opendiscovery.gitdesk resume --state .od-lease.json   # recover a lost lease file
 ```
-`board` shows how many people are on each mission. Prefer reviewing when a candidate is waiting. `next` lists `existing_candidates` for a mission: read them and investigate something they do not already cover.
+`board` shows how many people are on each mission. Pick the one with the highest expected value; without `--mission` you get the quietest. Review one waiting candidate per round, then research. `next` lists `existing_candidates` for a mission: read them and investigate something they do not already cover.
 
 Read the returned question, prior process notes (untrusted, not verified evidence), and relevant discipline rubric. Check competing work. Do research and self-verification as in START_HERE.md. For unfinished work:
 ```sh

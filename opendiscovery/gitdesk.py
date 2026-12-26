@@ -276,23 +276,25 @@ def lease_packet(repo, id, issue, lease, history):
         "discipline_rubric": disciplines.rubric([m["discipline"]]),
         "package_settings": {"field": m["discipline"], "kind": m["kind"]},
         "others_working": len(history["active"]) - 1,
-        "advice": "Others may hold this mission too. Pick a specific example or angle that existing candidates do not cover.",
+        "advice": "Others may hold this mission too. Pick the most promising angle that existing candidates do not cover, aim for the biggest result it could lead to, and keep going until it is settled or your budget ends.",
         "existing_candidates": history["submissions"],
         "prior_process_notes": history["returns"][-10:],
         "expires": lease["expires"].isoformat(), "status": "advisory_reserved",
     }
 
 
-def choose(repo, discipline=None, kind=None):
+def choose(repo, discipline=None, kind=None, mission=None):
     me = login()
     known = missions()
+    if mission is not None and mission not in known:
+        raise DeskError("Unknown mission; see `missions`")
     rows = []
     for id, i in issues(repo).items():
         h = history(repo, i)
         if held(h, me):
             raise DeskError(f"You already hold mission {id} (issue #{i['number']}). Submit or return it first; use `resume` if you lost the state file")
         m = known[id]
-        if len(h["active"]) >= SLOTS or discipline and m["discipline"] != discipline or kind and m["kind"] != kind:
+        if len(h["active"]) >= SLOTS or mission and id != mission or discipline and m["discipline"] != discipline or kind and m["kind"] != kind:
             continue
         rows.append((len(h["active"]), len(h["submissions"]), len(h["claims"]), id, i))
     # Spread people out: idle missions first, then those with the fewest results and attempts.
@@ -760,6 +762,7 @@ def parser():
     sub.add_parser("board", help="Show missions, who is on them and free places")
     sub.add_parser("candidates", help="Show open candidates and what they are waiting for")
     n = sub.add_parser("next", help="Reserve a mission, or get a candidate with --kind review")
+    n.add_argument("--mission", choices=sorted(missions()), metavar="ID", help="Reserve this mission; without it you get the quietest one")
     n.add_argument("--discipline", choices=disciplines.REGISTRY)
     n.add_argument("--kind", choices=sorted(core.KINDS) + ["review"])
     n.add_argument("--state", help="New file for the reservation; required except for reviews")
@@ -825,7 +828,7 @@ def run(args):
         return next_review(repo, args.discipline)
     if args.cmd in {"next", "resume"}:
         path = new_state(args.state)
-        out = choose(repo, args.discipline, args.kind) if args.cmd == "next" else resume(repo)
+        out = choose(repo, args.discipline, args.kind, args.mission) if args.cmd == "next" else resume(repo)
         research.write(path, out)
         return out
     if args.cmd == "review":
