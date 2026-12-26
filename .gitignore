@@ -9,6 +9,7 @@ __pycache__/
 /review*.json
 /manifest*.json
 /result*.json
+/handoff*.json
 *lease*.json
 /private-*/
 /*-package/
