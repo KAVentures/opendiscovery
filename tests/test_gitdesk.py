@@ -172,6 +172,16 @@ class Reservations(Desk):
         picks = [self.as_(f"p{i}") and g.choose(g.DEFAULT)["mission_id"] for i in range(8)]
         self.assertEqual(len(set(picks)), 8)
 
+    def test_choosing_a_mission(self):
+        self.as_("alice"), g.choose(g.DEFAULT, mission=MISSION)
+        self.as_("bob")
+        self.assertEqual(g.choose(g.DEFAULT, mission=MISSION)["mission_id"], MISSION)  # busier than the rest, still chosen
+        self.as_("carol")
+        with self.assertRaises(g.DeskError):
+            g.choose(g.DEFAULT, mission="no-such-mission")
+        with patch.object(g, "SLOTS", 2), self.assertRaises(g.DeskError):
+            g.choose(g.DEFAULT, mission=MISSION)
+
     def test_two_people_can_submit_to_one_mission(self):
         for who in ("alice", "zoe"):
             self.as_(who)
