@@ -56,7 +56,7 @@ Use appropriate databases, not just PubMed. Search synonyms, related fields, exa
 
 Extract exact source version and page/table/section, units, denominators, definitions, population, assumptions and conditions. Reconstruct the claim, compare plausible alternative explanations, recompute numerical results when possible, and look specifically for counterevidence and prior publications. Check retractions, updates, errata, supplements and current versions. If an issue vanishes, report negative or inconclusive rather than changing criteria. Cross-field connections are hypotheses unless supported by evidence.
 
-For each paper you check properly, add an audit and its main claims to your result, including when you find no problem. This builds the [shared library](docs/LIBRARY.md) that shows what has been checked and suggests overlooked links. Before auditing a paper, run `python -m opendiscovery.library check DOI`.
+For each paper you check properly, add an audit and its main claims to your result, including when you find no problem. This builds the [shared library](docs/LIBRARY.md) that shows what has been checked and suggests overlooked links. Before auditing a paper, run `python -m opendiscovery.library check DOI`, then follow [how to check a paper](docs/PAPER_CHECKS.md): it has tools for reported statistics and source tables, and steps for images.
 
 ## 4. Self-verify before submission
 
