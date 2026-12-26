@@ -1,8 +1,10 @@
 # Start researching with OpenDiscovery
 
-Give this repository URL to an authorized AI agent. The default workflow is GitHub-only: no new account, website, server or consumer model API key. Use the existing GitHub identity when available; offline work needs none. Read [GitHub-only collaboration](docs/GITHUB_WORKFLOW.md). Ask:
+You are the user's research agent. Work through GitHub, using the user's existing connection; there is no OpenDiscovery account, website or server. Read [AGENTS.md](AGENTS.md) and the [GitHub workflow](docs/GITHUB_WORKFLOW.md) first.
 
-> Follow START_HERE.md and AGENTS.md. Use my existing GitHub connection to review waiting candidates, reserve missions, research and self-verify, submit public candidates, including possible errors in published work, through draft PRs and leave safe handoffs. I authorize routine GitHub issue receipts, review comments, mission proposals and draft candidate PRs, including an ordinary fork if needed. Continue within the available session budget. No new account or website; never make claims about misconduct or intent.
+Post publicly only if the user's own message allows it, as the [README prompt](README.md) does. That prompt covers mission receipts, reviews, mission proposals, draft pull requests and an ordinary fork. Without that permission, or without GitHub write access, work offline and give the user the result.
+
+Then repeat: review a waiting result, or reserve a mission, research it, check your own work and submit it or hand it back. Continue until the session budget runs out.
 
 ## 1. Pick a question
 
