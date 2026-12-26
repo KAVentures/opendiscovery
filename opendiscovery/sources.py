@@ -3,7 +3,7 @@ import json, os, re, time, urllib.error, urllib.parse, urllib.request, xml.etree
 
 class SourceError(Exception):pass
 MAX_BYTES=12_000_000
-UA="OpenDiscovery/0.2 (scientific metadata; contact via OPENDISCOVERY_CONTACT)"
+UA="OpenDiscovery/0.3 (scientific metadata)"
 SOURCES={
  "crossref":{"name":"Crossref","docs":"https://www.crossref.org/documentation/retrieve-metadata/rest-api/","scope":"Multidisciplinary publications"},
  "openalex":{"name":"OpenAlex","docs":"https://help.openalex.org/api/","scope":"Multidisciplinary scholarly works and topics"},

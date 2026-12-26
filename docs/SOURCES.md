@@ -10,21 +10,9 @@ The adapters return bounded metadata results, not full text. External APIs can c
 | arXiv | https://info.arxiv.org/help/api/user-manual.html | Respect query and rate limits; do not loop rapid calls |
 | DataCite | https://support.datacite.org/docs/rest-api | Public metadata API |
 
-A provider's access or license metadata is a claim from that provider rather than a blanket grant to copy the resource. No abstracts or full text are stored. Source records retain source ID, import date, sanitized metadata hash, license/access flags and retraction/correction flags where available. Imported tags are editorial/user-selected, not inferred ground truth.
+A provider's access or license metadata is a claim from that provider rather than a blanket grant to copy the resource. No abstracts or full text are stored. Records include the source ID, license/access flags, and retraction/correction flags where the provider supplies them; a missing flag does not mean a paper is uncorrected.
 
-DOI, PMID, source identifier and canonical URL are used for bounded deduplication. Revisions and different editions can materially affect conclusions; inspect version-specific URLs and preserve conflicting records for human review. Access flags can disagree across providers. Metadata snapshots are not a full text archive.
-
-## Recurring operator-controlled metadata feeds
-
-```sh
-python -m opendiscovery feed-add "thermal control" --source crossref --field engineering --interval-hours 24
-python -m opendiscovery feed-add "thermal regulation" --source openalex --field biology --interval-hours 24
-python -m opendiscovery feeds
-python -m opendiscovery sync
-python -m opendiscovery plan --limit 100
-```
-
-Schedule `python -m opendiscovery sync` using an operator-managed scheduler (e.g. cron) on the deployment host if desired. Each due feed is leased transactionally, runs one bounded request, stores a run record, requeues on a later interval and deduplicates results/tasks. A failure is visible and retried at a bounded delay; crashed leases expire. This is repeat query monitoring, not exhaustive historical corpus acquisition or a provider-specific cursor backfill. Review query biases and provider limits. No AI inference is invoked.
+Revisions and different editions can materially affect conclusions; inspect version-specific URLs. Access flags can disagree across providers. The same work found in several sources is returned once per source.
 
 ## Expanded discovery sources
 
