@@ -84,4 +84,4 @@ Anyone can propose this. It takes effect when a maintainer merges the resulting 
 
 GitHub permissions, provider labels and comments are not proof of scientific independence. No automated journal submission or authorship determination. This is a conservative public intake workflow, not a tamperproof scientific registry.
 
-The trusted base-branch intake CI checks strictly data-only PRs and never runs submitted scripts. It checks structure, digest, visibility and path, not scientific truth. The final gate is a command, not an enforced branch-protection rule. Editors must use the gate before recognizing a contribution.
+The intake CI runs the base branch's checker on data-only PRs and never runs submitted scripts. GitHub may hold it for a maintainer's approval on a first-time contributor's PR. A PR could alter the workflow itself, so rely on `gate`, which repeats these checks. It checks structure, digest, visibility and path, not scientific truth. The final gate is a command, not an enforced branch-protection rule. Editors must use the gate before recognizing a contribution.
