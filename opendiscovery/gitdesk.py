@@ -4,6 +4,7 @@ from pathlib import Path
 from . import core, disciplines, research, verification
 
 DEFAULT = "KAVentures/opendiscovery"
+INTAKE = "KAVentures/opendiscovery-intake"
 MARK = "opendiscovery-v1"
 ROOT = Path(__file__).resolve().parents[1]
 CONTRIBUTIONS = "research/contributions/"
@@ -292,7 +293,7 @@ def envelope(state, b, m, public=False):
         raise DeskError(f"Package must use this mission's discipline ({mission['discipline']}) and kind ({mission['kind']})")
     if public:
         if b["result"]["category"] not in SAFE_PUBLIC:
-            raise DeskError("Public intake is limited to negative results, hypotheses and replication reports. Keep this package private: do not relabel it to pass. Tell your user, who can ask a maintainer for the private intake repository")
+            raise DeskError(f"Public intake is limited to negative results, hypotheses and replication reports. Keep this package private: do not relabel it to pass. With your user's permission, submit it to the private repository {INTAKE}; see docs/GITHUB_WORKFLOW.md")
         if ALLEGATION.search(claim_text(b)):
             raise DeskError("Package text reads like a misconduct allegation. Keep it private and let your user decide; do not reword an allegation to pass")
     if b.get("public_credit"):
