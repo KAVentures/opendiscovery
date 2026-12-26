@@ -25,3 +25,17 @@ python -m opendiscovery plan --limit 100
 ```
 
 Schedule `python -m opendiscovery sync` using an operator-managed scheduler (e.g. cron) on the deployment host if desired. Each due feed is leased transactionally, runs one bounded request, stores a run record, requeues on a later interval and deduplicates results/tasks. A failure is visible and retried at a bounded delay; crashed leases expire. This is repeat query monitoring, not exhaustive historical corpus acquisition or a provider-specific cursor backfill. Review query biases and provider limits. No AI inference is invoked.
+
+## Expanded discovery sources
+
+Nine further metadata adapters: DBLP (CS), ERIC (education), Open Library (books), Semantic Scholar (multidisciplinary), Zenodo (artifacts), HAL (repositories), ClinicalTrials.gov (registry), Harvard Dataverse (datasets), DOAJ (OA articles). Endpoints and documentation are in `opendiscovery/sources.py`. Public APIs can rate-limit or change; a trial registration is not a journal publication, and an indexed item does not guarantee legal full text.
+
+```sh
+python -m opendiscovery.research search "reading comprehension" --sources eric crossref openalex --limit 5
+```
+
+The federated search records failures and retains overlapping hits for provenance. It does not imply systematic search completeness.
+
+### Additional sources to consult manually / integrate next
+
+CORE (access/key requirements), OpenAIRE Graph, Unpaywall (DOI-specific OA discovery), OpenCitations (citation graph), OSF, Dryad, Figshare, bioRxiv/medRxiv (date feeds), NASA ADS, USGS, OSTI, RePEc, SSRN, World Bank/OECD statistical repositories, national archives and institutional OAI-PMH repositories. These are **not implemented adapters**. Coverage depends on discipline, language, indexing, rights and current endpoint policy. There is no single complete inventory of all openly accessible research.

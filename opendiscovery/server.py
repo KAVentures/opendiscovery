@@ -73,6 +73,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {"tasks":[{"id":r["id"],"title":r["title"],"state":r["state"],"expires":r["expires"]} for r in c.execute("SELECT * FROM tasks WHERE assignee=? ORDER BY created DESC LIMIT 100",(u["id"],))],"findings":[s.finding_view(c,f,True) for f in c.execute("SELECT * FROM findings WHERE author=? ORDER BY created DESC LIMIT 100",(u["id"],))],"manuscripts":[{"id":r["id"],"title":r["title"]} for r in c.execute("SELECT * FROM manuscripts") if u["id"] in s.participants(c,json.loads(r["finding_ids"]))]}
             if p=="/api/admin":
                 s.require(u,True);return {"findings":[s.finding_view(c,f,True) for f in c.execute("SELECT * FROM findings ORDER BY created DESC LIMIT 200")],"chain_valid":s.verify_chain(c),"manuscripts":[dict(r) for r in c.execute("SELECT * FROM manuscripts ORDER BY created DESC")]}
+            if p=="/api/admin/bundles":
+                s.require(u,True);return [{"id":r["id"],"state":r["state"],"bundle":json.loads(r["bundle"]),"manifest":json.loads(r["manifest"])} for r in c.execute("SELECT * FROM research_inbox WHERE state='pending' ORDER BY created LIMIT 20")]
             if p=="/api/admin/export":return s.export_manuscript(c,u,q.get("id",[""])[0])
             raise s.Error("Not found",404)
         if p=="/api/register":return s.register(c,d)
@@ -87,6 +89,8 @@ class Handler(BaseHTTPRequestHandler):
                 lease=secrets.token_urlsafe(24);c.execute("UPDATE tasks SET lease=? WHERE id=?",(s.tokenhash(lease),t["id"]))
                 return {"lease":lease,"expires":t["expires"],"packet":s.packet(c,t),"prompt":s.prompt(s.packet(c,t))}
         if p=="/api/submit":return s.submit(c,u,d)
+        if p=="/api/submit-bundle":return s.receive_bundle(c,u,d)
+        if p=="/api/admin/bundle-decision":return s.admit_bundle(c,u,d)
         if p=="/api/release":
             s.require(u)
             with s.tx(c):

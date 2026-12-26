@@ -11,8 +11,10 @@ class Workflow(unittest.TestCase):
     def user(self,n,role="contributor"):
         d=s.register(self.c,{"name":n,"public":n=="Researcher"},role);return s.auth(self.c,d["token"])
     def ev(self):return [{"url":"https://doi.org/10.1234/example","locator":"Synthetic Figure 2","observation":"Fixture, not real published research."}]
+    def verification(self):
+        return {"protocol_version":1,"evidence_checks":[{"index":0,"access":"primary_data","source_version":"Synthetic fixture version one","locator_check":"Synthetic fixture locator checked","reopened":True}],"counterevidence":"Synthetic fixture no real search","alternative_explanations":"Synthetic data only for testing","novelty_search":"No actual search; synthetic test","correction_search":"No actual search; synthetic test","calculation_reproduction":"Synthetic fixture arithmetic checked","remaining_uncertainty":"Synthetic fixture not real evidence","disposition":"supported"}
     def proposal(self):
-        return {"provider":"A","model":"test-a","title":"Synthetic inconsistency","category":"numerical","claim":"In the synthetic fixture the reported total differs from its parts.","evidence":self.ev(),"search_log":"Synthetic fixture; no real search conducted.","limitations":"Not a real finding; integer arithmetic only.","calculation":{"parts":[2,3],"reported_total":6}}
+        return {"provider":"A","model":"test-a","title":"Synthetic inconsistency","category":"numerical","claim":"In the synthetic fixture the reported total differs from its parts.","evidence":self.ev(),"self_verification":self.verification(),"search_log":"Synthetic fixture; no real search conducted.","limitations":"Not a real finding; integer arithmetic only.","calculation":{"parts":[2,3],"reported_total":6}}
     def candidate(self):
         a=s.claim(self.c,self.a,self.t)
         return s.submit(self.c,self.a,{"task_id":self.t,"lease":a["lease"],"result":self.proposal()})["id"]
@@ -21,7 +23,7 @@ class Workflow(unittest.TestCase):
         for u,t,p in zip([self.b,self.d],tasks,["B","C"]):
             a=s.claim(self.c,u,t)
             self.assertNotIn("author",a["packet"]["candidate"])
-            s.submit(self.c,u,{"task_id":t,"lease":a["lease"],"result":{"provider":p,"model":"fixture","verdict":"support","rationale":"Synthetic fixture arithmetic independently recomputed.","evidence":self.ev()}})
+            s.submit(self.c,u,{"task_id":t,"lease":a["lease"],"result":{"provider":p,"model":"fixture","verdict":"support","rationale":"Synthetic fixture arithmetic independently recomputed.","evidence":self.ev(),"self_verification":self.verification()}})
         return tasks
     def test_end_to_end(self):
         f=self.candidate()
@@ -52,7 +54,7 @@ class Workflow(unittest.TestCase):
         f=self.candidate();ts=[r[0] for r in self.c.execute("SELECT id FROM tasks WHERE finding_id=?",(f,))]
         for u,t in zip([self.b,self.d],ts):
             a=s.claim(self.c,u,t)
-            s.submit(self.c,u,{"task_id":t,"lease":a["lease"],"result":{"provider":"A","model":"fixture","verdict":"support","rationale":"Synthetic fixture arithmetic independently recomputed.","evidence":self.ev()}})
+            s.submit(self.c,u,{"task_id":t,"lease":a["lease"],"result":{"provider":"A","model":"fixture","verdict":"support","rationale":"Synthetic fixture arithmetic independently recomputed.","evidence":self.ev(),"self_verification":self.verification()}})
         with self.assertRaises(s.Error):s.decision(self.c,self.editor,{"id":f,"action":"publish","note":"Independent editorial analysis of fixture."})
     def test_self_review_rejected(self):
         f=self.candidate();t=self.c.execute("SELECT id FROM tasks WHERE finding_id=?",(f,)).fetchone()[0]

@@ -94,3 +94,67 @@ def search(provider,query,limit=25):
     if not isinstance(query,str) or not 1<=len(query.strip())<=500:raise SourceError("Query must be 1–500 characters")
     if type(limit)!=int or not 1<=limit<=100:raise SourceError("Limit must be 1–100")
     return [x for x in ADAPTERS[provider](query.strip(),limit) if x][:limit]
+
+# These adapters return catalog metadata, never a claim of full-text access.
+def dblp(q,n):
+    for h in _json("https://dblp.org/search/publ/api",{"q":q,"format":"json","h":n}).get("result",{}).get("hits",{}).get("hit",[]):
+        x=h.get("info",{}); key=x.get("key")
+        yield _rec("dblp",x.get("title"),key,"https://dblp.org/rec/"+key if key else None,doi=x.get("doi"),year=x.get("year"),journal=x.get("venue"),kind=x.get("type","publication"))
+def eric(q,n):
+    for x in _json("https://api.ies.ed.gov/eric/",{"search":q,"format":"json","rows":n}).get("response",{}).get("docs",[]):
+        id=x.get("id")
+        yield _rec("eric",x.get("title"),id,"https://eric.ed.gov/?id="+id if id else None,year=x.get("publicationdateyear"),journal=x.get("source"))
+def openlibrary(q,n):
+    for x in _json("https://openlibrary.org/search.json",{"q":q,"limit":n,"fields":"key,title,first_publish_year"}).get("docs",[]):
+        key=x.get("key","")
+        if key.startswith("/works/"):yield _rec("openlibrary",x.get("title"),key,"https://openlibrary.org"+key,year=x.get("first_publish_year"),kind="book")
+def semanticscholar(q,n):
+    for x in _json("https://api.semanticscholar.org/graph/v1/paper/search",{"query":q,"limit":n,"fields":"paperId,title,year,venue,externalIds,isOpenAccess,url"}).get("data",[]):
+        ids=x.get("externalIds") or {}; id=x.get("paperId")
+        yield _rec("semanticscholar",x.get("title"),id,"https://www.semanticscholar.org/paper/"+id if id else None,doi=ids.get("DOI"),pmid=ids.get("PubMed"),year=x.get("year"),journal=x.get("venue"),oa=x.get("isOpenAccess"))
+def zenodo(q,n):
+    for x in _json("https://zenodo.org/api/records",{"q":q,"size":n}).get("hits",{}).get("hits",[]):
+        a=x.get("metadata") or {};id=x.get("id");lic=a.get("license") or {}
+        yield _rec("zenodo",a.get("title"),id,"https://zenodo.org/records/"+str(id) if id else None,doi=x.get("doi") or a.get("doi"),year=str(a.get("publication_date",""))[:4],oa=a.get("access_right")=="open",license=lic.get("id") if isinstance(lic,dict) else lic,kind=(a.get("resource_type") or {}).get("type","research output"))
+def hal(q,n):
+    for x in _json("https://api.archives-ouvertes.fr/search/",{"q":q,"rows":n,"fl":"halId_s,title_s,doiId_s,publicationDateY_i,journalTitle_s,docType_s","wt":"json"}).get("response",{}).get("docs",[]):
+        id=x.get("halId_s")
+        yield _rec("hal",_first(x.get("title_s")),id,"https://hal.science/"+id if id else None,doi=x.get("doiId_s"),year=x.get("publicationDateY_i"),journal=x.get("journalTitle_s"),kind=x.get("docType_s","publication"))
+def clinicaltrials(q,n):
+    for x in _json("https://clinicaltrials.gov/api/v2/studies",{"query.term":q,"pageSize":n,"format":"json"}).get("studies",[]):
+        p=x.get("protocolSection") or {}; a=p.get("identificationModule") or {};s=p.get("statusModule") or {};id=a.get("nctId")
+        yield _rec("clinicaltrials",a.get("briefTitle"),id,"https://clinicaltrials.gov/study/"+id if id else None,year=str((s.get("studyFirstPostDateStruct") or {}).get("date",""))[:4],kind="trial registry record")
+def dataverse(q,n):
+    for x in _json("https://dataverse.harvard.edu/api/search",{"q":q,"per_page":n,"type":"dataset"}).get("data",{}).get("items",[]):
+        id=x.get("global_id")
+        yield _rec("dataverse",x.get("name"),id,x.get("url"),doi=id[4:] if id and id.startswith("doi:") else None,year=str(x.get("published_at",""))[:4],kind="dataset")
+def doaj(q,n):
+    for x in _json("https://doaj.org/api/search/articles/"+urllib.parse.quote(q,safe=""),{"pageSize":n}).get("results",[]):
+        a=x.get("bibjson") or {};id=x.get("id");doi=next((i.get("id") for i in a.get("identifier",[]) if i.get("type")=="doi"),None)
+        yield _rec("doaj",a.get("title"),id,"https://doaj.org/article/"+id if id else None,doi=doi,year=a.get("year"),journal=(a.get("journal") or {}).get("title"),oa=True)
+SOURCES.update({
+ "dblp":{"name":"DBLP","docs":"https://dblp.org/faq/How+to+use+the+dblp+search+API.html","scope":"Computer science"},
+ "eric":{"name":"ERIC","docs":"https://eric.ed.gov/?api=","scope":"Education"},
+ "openlibrary":{"name":"Open Library","docs":"https://openlibrary.org/dev/docs/api/search","scope":"Books and humanities"},
+ "semanticscholar":{"name":"Semantic Scholar","docs":"https://api.semanticscholar.org/api-docs/","scope":"Multidisciplinary citation index; public rate limits"},
+ "zenodo":{"name":"Zenodo","docs":"https://developers.zenodo.org/","scope":"Research artifacts, software and datasets"},
+ "hal":{"name":"HAL","docs":"https://api.archives-ouvertes.fr/docs/search","scope":"Multidisciplinary repository"},
+ "clinicaltrials":{"name":"ClinicalTrials.gov","docs":"https://clinicaltrials.gov/data-api/api","scope":"Trial registration and results records"},
+ "dataverse":{"name":"Harvard Dataverse","docs":"https://guides.dataverse.org/en/latest/api/search.html","scope":"Research datasets"},
+ "doaj":{"name":"DOAJ","docs":"https://doaj.org/docs/api/","scope":"Open access journals and articles"},
+})
+ADAPTERS.update({f.__name__:f for f in (dblp,eric,openlibrary,semanticscholar,zenodo,hal,clinicaltrials,dataverse,doaj)})
+def federated(query, providers, limit=10):
+    """Bounded sequential search; preserve all hits and failures, not a systematic review."""
+    if not isinstance(providers,list) or not 1<=len(providers)<=len(ADAPTERS) or len(set(providers))!=len(providers) or any(p not in ADAPTERS for p in providers):
+        raise SourceError("Select distinct known sources")
+    records=[]; log=[]
+    from datetime import datetime,timezone
+    for p in providers:
+        entry={"source":p,"query":query,"retrieved":datetime.now(timezone.utc).isoformat(),"limit":limit}
+        try:
+            rows=search(p,query,limit);entry.update(status="ok",count=len(rows));records.extend(rows)
+        except (SourceError,ValueError,TypeError,AttributeError,KeyError) as e:
+            entry.update(status="failed",error=str(e)[:300])
+        log.append(entry)
+    return {"records":records,"search_log":log,"coverage":"Bounded metadata search; overlapping records retained for provenance; not exhaustive."}

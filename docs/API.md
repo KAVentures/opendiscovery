@@ -24,3 +24,7 @@ All endpoints are under /api. Responses and POST bodies are JSON. Authenticate w
 | GET | admin/export?id= | Draft JSON + Markdown, evidence, and credit statements |
 
 A 409 indicates a state/lease/duplicate conflict. A 403 indicates an authorization error. A 400 indicates invalid evidence or payload. Task availability is not a reservation. The lease token is rotated on resume; old tokens become invalid. Do not copy lease secrets or account keys into AI prompts.
+
+### Portable package intake
+
+Authenticated `POST /api/submit-bundle` accepts `{"bundle": research.json object, "manifest": manifest.json object}` (subject to normal request size limit). The exact hash and self-verification are checked; a duplicate is rejected. Credit consent must match the contributor profile. Pending intake is private. Editor-only `GET /api/admin/bundles` lists pending packages; `POST /api/admin/bundle-decision` takes `id`, `action` (admit/reject), and substantive `note`. Admission transfers to the ordinary candidate pipeline atomically. It is not publication.

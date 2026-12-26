@@ -4,6 +4,10 @@
 
 OpenDiscovery is a runnable, self-hostable initial release, not yet validated for unsupervised public scientific claims. See [release gates](docs/RELEASE_GATES.md).
 
+## Research with any authorized agent
+
+Point your AI agent at this repository and ask it to follow **[START_HERE.md](START_HERE.md)**. It can select a mission, research, try to falsify its findings, and deliver a private, reproducible package without running a server. [AGENTS.md](AGENTS.md) defines the agent contract. A private repository is optional; publication requires independent review.
+
 ## Start locally
 
 Python 3.12+, no external Python dependencies.
@@ -21,11 +25,14 @@ Open http://127.0.0.1:8080. The seed contains real paper metadata and research t
 
 The 16-field registry covers medicine, biology, chemistry, physics/astronomy, mathematics, computer science, engineering, earth/environmental science, economics/finance, psychology, social science, humanities/history, education, law/policy, agriculture and interdisciplinary research. Each provides discipline-specific method checks, evidence standards and recommended sources. Papers and tasks may have multiple fields. The registry is extensible without schema changes.
 
-Six source adapters retrieve metadata:
+Fifteen source adapters retrieve metadata:
 - **PubMed** and **Europe PMC** for biomedical research.
 - **arXiv** for preprints in mathematical, physical and computational sciences.
 - **Crossref** and **OpenAlex** for multidisciplinary scholarly metadata.
-- **DataCite** for datasets, software and other research outputs.
+- **DataCite**, **Zenodo** and **Harvard Dataverse** for research artifacts.
+- **DBLP**, **ERIC**, **Open Library**, **Semantic Scholar**, **HAL**, **DOAJ**, and **ClinicalTrials.gov** for specialist and multidisciplinary evidence discovery.
+
+Metadata indexes are not exhaustive or equivalent to full-text access. Some public endpoints impose rate limits or access requirements.
 
 See [source documentation and limitations](docs/SOURCES.md).
 
@@ -46,7 +53,7 @@ The editor UI can also create coordinated research programs with selected record
 
 1. Index metadata with DOI/PMID/source-ID/URL deduplication, source snapshots, access/rights flags, and field tags. Conflicting identities require intervention.
 2. Lease a task for 24 hours; generate bounded prompt, paper identifiers, evidence requirements, discipline rubrics and response schema.
-3. Accept candidates, limitations, search history, model provenance and optional deterministic arithmetic checks (sum, proportion, interval, conditional CI/p-value compatibility). A calculation is only as good as the supplied inputs.
+3. Require versioned self-verification with evidence reopened, counterevidence and prior-work searches, limitations and model provenance; run deterministic arithmetic checks (sum, proportion, interval, conditional CI/p-value compatibility). A calculation is only as good as the supplied inputs.
 4. Allocate two identity-blind-to-submitter review tasks. Prevent self-review and repeat review by one account. Require two supportive reviews, at least one different self-reported AI provider, and an independent editor. Provider labels do not establish true independence.
 5. Publish only after editorial adjudication, including caveats; preserve retractions and allow private responses. Never contact journals or publish accusations automatically.
 6. Attribute opt-in names and self-reported ORCID, record CRediT contribution statements, assemble published findings into a draft manuscript/evidence export. Authorship is separately determined by human authors and target-journal policy.

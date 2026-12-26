@@ -38,10 +38,18 @@ def main():
     claim=sub.add_parser("claim");claim.add_argument("id");claim.add_argument("--state",required=True);claim.add_argument("--prompt",required=True)
     resume=sub.add_parser("resume");resume.add_argument("id");resume.add_argument("--state",required=True);resume.add_argument("--prompt",required=True)
     submit=sub.add_parser("submit");submit.add_argument("--state",required=True);submit.add_argument("--result",required=True)
+    bundle=sub.add_parser("submit-bundle");bundle.add_argument("directory")
+    sub.add_parser("inbox")
+    decision=sub.add_parser("bundle-decision");decision.add_argument("id");decision.add_argument("action",choices=["admit","reject"]);decision.add_argument("--note",required=True)
     rel=sub.add_parser("release");rel.add_argument("id")
     args=parser.parse_args();token=os.environ.get("OPENDISCOVERY_TOKEN","")
     if not token:raise SystemExit("Set OPENDISCOVERY_TOKEN to your OpenDiscovery access key. Never send it to the AI.")
     try:
+        if args.cmd=="submit-bundle":
+            from .research import check_package
+            b,m=check_package(args.directory);print(json.dumps(call(args.server,token,"/api/submit-bundle",{"bundle":b,"manifest":m})));return
+        if args.cmd=="inbox":print(json.dumps(call(args.server,token,"/api/admin/bundles"),indent=2));return
+        if args.cmd=="bundle-decision":print(json.dumps(call(args.server,token,"/api/admin/bundle-decision",{"id":args.id,"action":args.action,"note":args.note})));return
         if args.cmd=="tasks":print(json.dumps(call(args.server,token,"/api/tasks"),indent=2));return
         if args.cmd in {"claim","resume"}:
             st=Path(args.state);pr=Path(args.prompt)
