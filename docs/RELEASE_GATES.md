@@ -1,0 +1,12 @@
+# Release gates
+## Implemented and locally tested
+Six metadata adapters (mock-tested); 16 extensible discipline profiles; source snapshots; cross-field planner; research programs; arithmetic sanity checks; persistent metadata; tasks/leases; audit/discovery/replication/citation task protocols; evidence validation and integer recomputation; independent-account review; explicit manual editorial state transitions; optional identity credit; contextual claim/relationship indexing; private responses; draft publication bundle; contributor statements; test suite; Docker and CI definitions.
+
+## Required before public service
+- Verify all six live metadata adapters, page safely with persistent cursors, validate provider license field behavior and enforce provider-specific quotas across users. Add background scheduling and large-scale ingestion.
+- Deploy behind HTTPS and production application server/gateway; authentication recovery/rotation, verified ORCID or OAuth, identity abuse controls, quotas, CSRF/SSRF review, database backups/restore, external audit logs, dependency and penetration testing.
+- Add moderation and author response workflow with authenticated identity/communication, appeals and policy SLA, duplicate clustering and evidence version tracking, explicit editor conflict-of-interest declaration, review reconciliation and revised candidate lineage.
+- Add sandboxed independent code/data replication execution, wider statistical consistency engines beyond bounded arithmetic checks, literature graph entity normalization and robust semantic retrieval, novelty evidence comparison. Presently replication/discovery are task types executed by volunteers, not autonomous scientific engines.
+- Scientific validation: preregister a benchmark of documented corrections and true negatives; double-blind independent humans; evaluate precision, false-positive severity, novelty, calibration, interrater agreement; validate cross-provider independence and provenance.
+- Full manuscript workflow: frozen version hashes, revisions, final approval, conflicts/disclosures, corresponding author, journal-specific authorship decisions, DOI/citation persistence. Draft export never submits.
+- Public deployment load, usability/accessibility, retention/deletion/data protection policy, operational monitoring, community governance and security review. Current SQLite design is single-instance; server's local rate limiter is not sufficient for internet abuse.
