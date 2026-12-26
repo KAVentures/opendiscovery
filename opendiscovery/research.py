@@ -13,7 +13,8 @@ TOP=("schema_version","run_id","task","provenance","public_credit","contributor"
 PROVENANCE=("repository_revision","started_at","finished_at","tool_access")
 SEARCH=("source","query","retrieved","outcome")
 PAPER=("title","url","source","source_id","doi","pmid","year","journal","open_access","license","kind","retracted","correction_notice","version")
-RESULT=("provider","model","title","category","claim","evidence","search_log","limitations","calculation","claims","relationships","self_verification")
+RESULT=("provider","model","title","category","claim","evidence","search_log","limitations","calculation","claims","relationships","audits","self_verification")
+AUDIT=("paper_index","checked","outcome","summary","evidence")
 CLAIM=("paper_index","subject","predicate","object","context","locator")
 CALCULATION=("type","parts","reported_total","numerator","denominator","reported_percent","decimals","lower","upper","estimate","null","p","alpha","same_two_sided_test")
 def index(x,size):return type(x)==int and 0<=x<size
@@ -51,10 +52,27 @@ def validate(b):
         core.fields(a,"relationship",("source","target","relation","rationale"))
         if not index(a.get("source"),len(claims)) or not index(a.get("target"),len(claims)) or a["source"]==a["target"] or a.get("relation") not in core.RELATIONS:raise ValueError("Invalid claim relationship")
         core.val(a.get("rationale"),"relationship rationale",2500,10)
-    core.evidence(r.get("evidence"))
+    evidence=core.evidence(r.get("evidence"))
+    validate_audits(r,len(papers),len(evidence))
     if r.get("calculation") is not None:core.fields(r["calculation"],"calculation",CALCULATION)
     core.calculation(r.get("calculation"))
     return verification.validate(r)
+def validate_audits(r,papers,evidence):
+    """An audited paper goes into the public library, so it must rest on the paper itself, not its abstract."""
+    seen=set();access={}
+    for x in (r.get("self_verification") or {}).get("evidence_checks") or []:
+        if isinstance(x,dict):access[x.get("index")]=x.get("access")
+    for a in core.items(r.get("audits",[]),"audits",0,20):
+        core.fields(a,"audit",AUDIT)
+        if not index(a.get("paper_index"),papers) or a["paper_index"] in seen:raise ValueError("Each audit needs its own valid paper_index")
+        seen.add(a["paper_index"])
+        if a.get("outcome") not in core.OUTCOMES:raise ValueError("Audit outcome must be one of: "+", ".join(sorted(core.OUTCOMES)))
+        core.val(a.get("summary"),"audit summary",2500,15)
+        done=core.items(a.get("checked"),"audit checked",0 if a["outcome"]=="could_not_check" else 1,len(core.CHECKED))
+        if any(not isinstance(x,str) or x not in core.CHECKED for x in done) or len(set(done))!=len(done):raise ValueError("Audit checked must list: "+", ".join(sorted(core.CHECKED)))
+        used=core.items(a.get("evidence",[]),"audit evidence",0,20)
+        if any(not index(i,evidence) for i in used):raise ValueError("Audit evidence must list evidence numbers")
+        if a["outcome"]!="could_not_check" and not any(access.get(i) in {"primary_fulltext","primary_data"} for i in used):raise ValueError("An audit needs evidence from the paper's full text or data; otherwise use could_not_check")
 def seal(b):
     record=validate(b)
     return {"schema_version":1,"bundle_sha256":verification.hash_value(b),"record":record,"review_status":"unreviewed"}
@@ -70,7 +88,7 @@ def export_package(b,out):
     return m
 def template(title,question,field,kind):
     now=dt.datetime.now(dt.timezone.utc).isoformat()
-    return {"schema_version":1,"run_id":str(uuid.uuid4()),"task":{"title":title,"question":question,"disciplines":[field],"kind":kind},"provenance":{"repository_revision":"replace with actual commit or unknown","started_at":now,"finished_at":"","tool_access":""},"public_credit":False,"contributor":None,"searches":[],"papers":[],"result":{"provider":"","model":"","title":"","category":"negative_result","claim":"","evidence":[],"search_log":"","limitations":"","calculation":None,"self_verification":verification.template()}}
+    return {"schema_version":1,"run_id":str(uuid.uuid4()),"task":{"title":title,"question":question,"disciplines":[field],"kind":kind},"provenance":{"repository_revision":"replace with actual commit or unknown","started_at":now,"finished_at":"","tool_access":""},"public_credit":False,"contributor":None,"searches":[],"papers":[],"result":{"provider":"","model":"","title":"","category":"negative_result","claim":"","evidence":[],"search_log":"","limitations":"","calculation":None,"claims":[],"relationships":[],"audits":[],"self_verification":verification.template()}}
 def main():
     a=argparse.ArgumentParser(description=__doc__);sub=a.add_subparsers(dest="cmd",required=True)
     s=sub.add_parser("search");s.add_argument("query");s.add_argument("--sources",nargs="+",default=["crossref","openalex","datacite"]);s.add_argument("--limit",type=int,default=5)

@@ -87,7 +87,7 @@ Reports about published work can still hurt real people when they are wrong, so:
 | Finding | Approved and merged. |
 | Not confirmed | An editor closed it after review. |
 
-Labels in PR titles and the **Leads board** issue refresh about every six hours, so run `gate` for the current status. Leads need no editor: they stay open for anyone to review or build on. A rejected candidate is closed with that label, not deleted. Authors may respond in the PR like anyone else.
+Labels in PR titles and the **Leads board** issue refresh about every hour, so run `gate` for the current status. Leads need no editor: they stay open for anyone to review or build on. A rejected candidate is closed with that label, not deleted. Authors may respond in the PR like anyone else.
 
 A PR will contain only one new JSON file in `research/contributions/MISSION_ID/RUN_ID.json` with a versioned envelope, issue and lease receipt, bundle and manifest. It is not a finding of record. The CLI creates a new branch (and standard contributor fork if needed), opens a draft PR, and posts the submission receipt. It never writes directly to main. Check the returned PR URL. If interrupted after a push, inspect branch/PR and receipt before retrying; never create duplicate PRs.
 
