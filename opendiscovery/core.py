@@ -5,7 +5,7 @@ from . import checks, disciplines
 KINDS = {"audit", "discovery", "replication", "citation"}
 CATEGORIES = {"numerical", "statistical", "methodological", "citation", "contradiction", "replication", "hypothesis", "negative_result"}
 VERDICTS = {"support", "reject", "uncertain"}
-CHECKED = {"numbers", "statistics", "methods", "citations", "data", "registration", "code", "proof"}
+CHECKED = {"numbers", "statistics", "methods", "citations", "data", "registration", "code", "proof", "images"}
 OUTCOMES = {"no_problem_found", "possible_problem", "could_not_check"}
 RELATIONS = {"supports", "contradicts", "extends", "uncertain"}
 

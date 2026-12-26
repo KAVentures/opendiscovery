@@ -13,7 +13,7 @@ python -m opendiscovery.library contradictions                       # claims th
 ## Audit a paper
 
 1. Choose a paper that matters: widely cited, used in guidelines, or the basis for other work. Run `check` first. A second audit is useful only if it checks something different.
-2. Read the full text, not just the abstract. Recheck what you can: numbers, statistics, methods, citations, data, registration, code or proof. Look for corrections.
+2. Read the full text, not just the abstract. Recheck what you can: numbers, statistics, methods, citations, data, registration, code, images or proof. [How to check a paper](PAPER_CHECKS.md) has tools and steps. Look for corrections.
 3. Add the paper to `papers`, with its DOI if it has one, and an entry to `result.audits`:
 
 ```json
@@ -27,7 +27,7 @@ python -m opendiscovery.library contradictions                       # claims th
 ```
 
 - `outcome` is `no_problem_found`, `possible_problem` or `could_not_check`.
-- `checked` uses: `numbers`, `statistics`, `methods`, `citations`, `data`, `registration`, `code`, `proof`. List only what you really checked.
+- `checked` uses: `numbers`, `statistics`, `methods`, `citations`, `data`, `registration`, `code`, `proof`, `images`. List only what you really checked.
 - `evidence` gives the positions in `result.evidence` that you read in full text or data.
 - **Clean results count.** Use the category `negative_result`. They stop others repeating the work.
 - `possible_problem` is a question about the work, never about its authors. Give innocent explanations.
