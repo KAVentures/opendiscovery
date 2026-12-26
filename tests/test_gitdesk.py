@@ -1,8 +1,8 @@
 """Exercise the whole GitHub protocol against an in-memory GitHub; no network, no real findings."""
-import copy, datetime as dt, json, os, re, tempfile, unittest
+import base64, copy, datetime as dt, json, os, re, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-from opendiscovery import gitdesk as g, intake_check, publish, research
+from opendiscovery import gitdesk as g, intake_check, library, publish, research
 from test_research import fixture
 
 NOTE = "Synthetic independent editorial decision only."
@@ -19,6 +19,8 @@ class FakeGitHub:
         self.issues = {i + 1: m for i, m in enumerate(g.missions())}
         self.comments, self.prs, self.blobs = {}, {}, {}
         self.posted = {}  # issues opened through the API
+        self.git, self.tip = {}, None  # objects, and the head of the library branch
+        self.calls = 0
 
     def tick(self):
         self.clock += dt.timedelta(seconds=1)
@@ -35,12 +37,13 @@ class FakeGitHub:
 
     def merge(self, n, by="owner"):
         pr = self.prs[n]
-        pr.update(merged=True, state="closed", merged_at=self.tick(), merged_by={"login": by}, merge_commit_sha=f"merge{n}")
+        pr.update(merged=True, state="closed", updated_at=self.tick(), merged_at=self.tick(), merged_by={"login": by}, merge_commit_sha=f"merge{n}")
         content = self.blobs[pr["head"]["repo"]["full_name"], pr["head"]["sha"], pr["path"]]
         self.blobs[g.DEFAULT, f"merge{n}", pr["path"]] = self.blobs[g.DEFAULT, None, pr["path"]] = content
 
     def __call__(self, path, *args, data=None):
         writing = data is not None
+        self.calls += 1
         path, _, query = path.partition("?")
         if path == "user":
             return {"login": self.me}
@@ -56,6 +59,8 @@ class FakeGitHub:
                 return [copy.deepcopy(thread)]
             self.id += 1
             now = self.tick()
+            if int(m[1]) in self.prs:
+                self.prs[int(m[1])]["updated_at"] = now
             thread.append({"id": self.id, "user": {"login": self.me}, "created_at": now, "updated_at": now, "body": data["body"], "html_url": f"https://github.com/c/{self.id}", "author_association": "OWNER" if self.me in self.writers else "NONE"})
             return copy.deepcopy(thread[-1])
         if m := re.fullmatch(r"issues/(\d+)", rest):
@@ -74,6 +79,24 @@ class FakeGitHub:
             return {"permission": "write" if m[1] in self.writers else "read"}
         if rest == "forks":
             return {"full_name": self.me + "/opendiscovery"}
+        if rest.endswith("heads/library") or rest == "git/refs" and data["ref"].endswith("heads/library"):
+            if writing:
+                assert self.me == g.BOT and self.git[data["sha"]]["parents"] == ([self.tip] if self.tip else [])
+                self.tip = data["sha"]
+            elif not self.tip:
+                raise g.DeskError("missing", 404)
+            return {"object": {"sha": self.tip}}
+        if m := re.fullmatch(r"git/(trees|commits|blobs)(?:/(.+))?", rest):
+            if writing:
+                self.id += 1
+                self.git[f"g{self.id}"] = data
+                return {"sha": f"g{self.id}"}
+            if m[1] == "blobs":
+                return {"content": base64.b64encode(self.git[m[2]].encode()).decode()}
+            tree = self.git[self.git[m[2]]["tree"]]["tree"]
+            for x in tree:
+                self.git["blob" + x["path"]] = x["content"]
+            return {"tree": [{"path": x["path"], "sha": "blob" + x["path"]} for x in tree]}
         if rest.startswith("git/ref"):
             return {"object": {"sha": "base"}}
         if rest.startswith("contents/"):
@@ -89,7 +112,7 @@ class FakeGitHub:
             self.id += 1
             n, (repo, branch, path) = self.id, self.last
             self.blobs[repo, f"head{n}", path] = self.blobs[self.last]
-            self.prs[n] = {"number": n, "html_url": f"https://github.com/p/{n}", "user": {"login": self.me}, "created_at": self.tick(), "state": "open", "merged": False, "draft": data["draft"], "path": path, "title": data["title"], "body": data["body"], "head": {"sha": f"head{n}", "repo": {"full_name": repo}}}
+            self.prs[n] = {"number": n, "html_url": f"https://github.com/p/{n}", "user": {"login": self.me}, "created_at": self.tick(), "state": "open", "updated_at": self.clock.isoformat(), "merged": False, "draft": data["draft"], "path": path, "title": data["title"], "body": data["body"], "head": {"sha": f"head{n}", "repo": {"full_name": repo}}}
             return self.prs[n]
         if m := re.fullmatch(r"pulls/(\d+)/files", rest):
             return [[{"filename": self.prs[int(m[1])]["path"], "status": "added"}]]
@@ -97,7 +120,7 @@ class FakeGitHub:
             if writing:
                 if self.me not in self.writers | {g.BOT}:
                     raise g.DeskError("forbidden", 403)
-                self.prs[int(m[1])].update(data)
+                self.prs[int(m[1])].update(data, updated_at=self.tick())
             pr = copy.deepcopy(self.prs[int(m[1])])
             if pr["head"]["repo"]["full_name"] in self.gone:
                 pr["head"]["repo"] = None
@@ -543,7 +566,7 @@ class Publishing(Desk):
 
     def board(self):
         self.as_(g.BOT)
-        return self.hub.posted[publish.publish_leads(g.DEFAULT)]["body"]
+        return self.hub.posted[publish.publish_results(g.DEFAULT)]["body"]
 
     def test_leads_move_through_the_levels(self):
         n = self.submit(claim="Synthetic claim pinging @someone with [a link](https://example.org).")
@@ -558,7 +581,7 @@ class Publishing(Desk):
             self.assertEqual(body.count("\n## "), 1)
             self.assertTrue(self.hub.prs[n]["title"].startswith(f"[{label}]"))
         self.assertNotIn("@someone", body)
-        self.assertNotIn("https://", body)
+        self.assertNotIn("https://example", body)
         self.as_("owner"), g.dismiss(g.DEFAULT, n, "dan", NOTE)
         self.review(n, "carol", "C")
         self.as_("owner"), g.editorial(g.DEFAULT, n, "approve", NOTE)
@@ -568,8 +591,62 @@ class Publishing(Desk):
 
     def test_withdrawn_results_are_not_listed(self):
         n = self.submit()
-        self.hub.prs[n]["state"] = "closed"
+        self.board()
+        self.hub.prs[n].update(state="closed", updated_at=self.hub.tick())
         self.assertIn("No results yet", self.board())
+
+    def library(self):
+        self.board()
+        return json.loads(self.hub.git["blob" + "library.json"]) if publish.load_library(g.DEFAULT) else None
+
+    def test_library_remembers_checked_papers(self):
+        audit = {"paper_index": 0, "checked": ["numbers"], "outcome": "no_problem_found", "summary": "Synthetic totals | match @someone.", "evidence": [0]}
+        n = self.submit(category="negative_result", audits=[audit], self_verification={**bundle()["result"]["self_verification"], "disposition": "negative"})
+        body = self.board()
+        self.assertIn("1 more audits found no problem", body)
+        self.assertNotIn("## ", body)
+        entry = library.checked(self.library())["url:example.org/fixture"]
+        self.assertEqual([(a["pr"], a["by"], a["outcome"]) for a in entry["audits"]], [(n, "alice", "no_problem_found")])
+        self.assertIn("**1** papers checked", self.hub.git["blobREADME.md"])
+
+    def test_library_only_rereads_what_changed(self):
+        n = self.submit()
+        self.board(), self.board()  # the first run also relabels nothing; the second settles
+        tip, before = self.hub.tip, self.hub.calls
+        self.board()
+        self.assertEqual(self.hub.tip, tip)
+        self.assertLess(self.hub.calls - before, 8)
+        self.review(n, "bob")
+        self.assertEqual(self.library()["results"][str(n)]["level"], "Checked")
+
+    def test_retraction_reaches_the_library(self):
+        n = self.submit()
+        self.review(n, "bob"), self.review(n, "carol", "C")
+        self.as_("owner"), g.editorial(g.DEFAULT, n, "approve", NOTE)
+        self.hub.merge(n)
+        self.assertEqual(self.library()["results"][str(n)]["level"], "Finding")
+        self.as_("owner")
+        self.hub.merge(g.retract(g.DEFAULT, n, NOTE)["pr"])
+        with patch.object(publish, "retracted", return_value={n}):
+            self.assertEqual(self.library()["results"][str(n)]["level"], "Retracted")
+
+    def test_outage_keeps_progress_and_never_wipes_the_library(self):
+        first, second = self.submit(), self.submit("zoe")
+        real = g.get_candidate
+        with patch.object(g, "get_candidate", side_effect=lambda r, n: real(r, n) if n == first else (_ for _ in ()).throw(g.DeskError("rate limited", 403))), self.assertRaises(g.DeskError):
+            self.board()
+        saved = publish.load_library(g.DEFAULT)[0]["results"]
+        self.assertIn(str(first), saved)
+        self.assertNotIn(str(second), saved)
+        tip = self.hub.tip
+        def down(path, *args, **kw):
+            if path.endswith("git/ref/heads/library"):
+                raise g.DeskError("down", 502)
+            return self.hub(path, *args, **kw)
+        with patch.object(g, "gh", down), self.assertRaisesRegex(g.DeskError, "down"):
+            publish.publish_results(g.DEFAULT)
+        self.assertEqual(self.hub.tip, tip)
+        self.assertIn(str(second), self.library()["results"])
 
     def test_missions_get_one_issue_each(self):
         self.hub.issues = {1: MISSION}

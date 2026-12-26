@@ -1,7 +1,7 @@
 # Release gates
 
 ## Implemented and locally tested
-GitHub-native shared reservations, mission proposals, a leads board, handoffs, candidate intake, review routing, editorial decisions, review dismissal and retraction; public, labelled error reports; portable research packages with hash manifests and strict fields; mandatory structured self-verification; arithmetic sanity checks; 16 discipline profiles; 15 metadata adapters.
+GitHub-native shared reservations, mission proposals, a leads board, a shared library of checked papers and claims, handoffs, candidate intake, review routing, editorial decisions, review dismissal and retraction; public, labelled error reports; portable research packages with hash manifests and strict fields; mandatory structured self-verification; arithmetic sanity checks; 16 discipline profiles; 15 metadata adapters.
 
 ## Required before inviting the public
 - Run one harmless live submission from an account without write access, including fork creation, two reviews, editorial decision, merge and gate.
