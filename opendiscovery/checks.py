@@ -18,7 +18,7 @@ def check(v):
         return {"type":"sum","parts":parts,"reported_total":total,"computed_total":sum(parts),"difference":sum(parts)-total,"flag":sum(parts)!=total,"caveat":"Arithmetic only. Verify each extracted value and whether parts are exhaustive and disjoint."}
     if kind=="percent":
         num=bounded(v.get("numerator"),"numerator",0,1e12);den=bounded(v.get("denominator"),"denominator",1,1e12)
-        reported=bounded(v.get("reported_percent"),"reported percent",0,100); decimals=v.get("decimals",1)
+        reported=bounded(v.get("reported_percent"),"reported percent",0,1e6); decimals=v.get("decimals",1)
         if num>den or type(decimals)!=int or not 0<=decimals<=6:raise CheckError("Invalid percentage inputs")
         result=100*num/den;tol=.5*10**(-decimals)
         return {"type":kind,"numerator":num,"denominator":den,"reported_percent":reported,"decimals":decimals,"computed_percent":result,"difference":result-reported,"flag":abs(result-reported)>tol+1e-10,"caveat":"Only comparable raw percentages. Weighted, adjusted or missing-data denominators may differ."}

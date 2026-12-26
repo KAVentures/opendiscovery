@@ -1,6 +1,8 @@
 name: Research intake
 on:
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it by default in public repositories,
+  # and this read-only check needs no secrets or write token.
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 permissions:
   contents: read
@@ -9,7 +11,8 @@ jobs:
   check-contribution:
     runs-on: ubuntu-latest
     steps:
-      # Trusted base revision only. Never check out or execute candidate code.
+      # Run the base revision of the checker, never candidate code. A pull request can still
+      # edit this workflow file, so `gitdesk gate` repeats these checks independently.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}

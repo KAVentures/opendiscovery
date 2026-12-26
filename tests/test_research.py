@@ -1,7 +1,7 @@
 import copy, json, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-from opendiscovery import core, research, sources, verification
+from opendiscovery import research, sources, verification
 
 def fixture():
     b=research.template("Synthetic audit","Check synthetic fixture only","general","audit")
@@ -27,22 +27,25 @@ class Research(unittest.TestCase):
         with self.assertRaises(ValueError):research.seal(b)
         r["category"]="negative_result";r["self_verification"]["disposition"]="inconclusive"
         self.assertEqual(research.seal(b)["review_status"],"unreviewed")
-    def test_private_intake(self):
-        with tempfile.TemporaryDirectory() as d:
-            path=d+"/db";core.init(path);c=core.db(path)
-            a=core.auth(c,core.register(c,{"name":"Private test"})["token"])
-            e=core.auth(c,core.register(c,{"name":"Editor"},"editor")["token"])
-            b=fixture();m=research.seal(b)
-            r=core.receive_bundle(c,a,{"bundle":b,"manifest":m})
-            self.assertEqual(core.public_stats(c)["papers"],0)
-            self.assertEqual(core.public_stats(c)["open_tasks"],0)
-            with self.assertRaises(core.Error):core.receive_bundle(c,a,{"bundle":b,"manifest":m})
-            with self.assertRaises(core.Error):core.admit_bundle(c,a,{"id":r["id"],"action":"admit","note":"Fixture only, adequate admission note."})
-            f=core.admit_bundle(c,e,{"id":r["id"],"action":"admit","note":"Fixture only, adequate admission note."})
-            self.assertEqual(f["status"],"admitted_for_review")
-            self.assertEqual(core.public_stats(c)["open_tasks"],2)
-            self.assertEqual(core.public_stats(c)["published_findings"],0)
-            self.assertTrue(core.verify_chain(c));c.close()
+    def test_unknown_fields_refused(self):
+        for where in (lambda b:b,lambda b:b["task"],lambda b:b["provenance"],lambda b:b["searches"][0],lambda b:b["papers"][0],lambda b:b["result"],lambda b:b["result"]["evidence"][0],lambda b:b["result"]["calculation"],lambda b:b["result"]["self_verification"],lambda b:b["result"]["self_verification"]["evidence_checks"][0]):
+            b=fixture();where(b)["private_notes"]="Synthetic text nobody screened"
+            with self.assertRaisesRegex(ValueError,"unexpected fields"):research.seal(b)
+    def test_malformed_packages_fail_cleanly(self):
+        for key in research.TOP:
+            for bad in ([],None,"x",3):
+                b=fixture();b[key]=bad
+                if b==fixture():continue
+                if key=="contributor" and bad is None:continue
+                with self.assertRaises(ValueError,msg=(key,bad)):research.seal(b)
+    def test_numerical_finding_needs_a_discrepancy(self):
+        b=fixture();b["result"]["calculation"]["reported_total"]=5
+        with self.assertRaisesRegex(ValueError,"no discrepancy"):research.seal(b)
+    def test_claim_graph(self):
+        b=fixture();c={"paper_index":0,"subject":"a","predicate":"b","object":"c","context":"d","locator":"e"}
+        b["result"].update(claims=[c,c],relationships=[{"source":0,"target":1,"relation":"extends","rationale":"Synthetic rationale"}]);research.seal(b)
+        b["result"]["relationships"][0]["target"]=2
+        with self.assertRaises(ValueError):research.seal(b)
     def test_federated_failure(self):
         with patch.object(sources,"search",side_effect=[[{"title":"synthetic"}],sources.SourceError("429")]):
             r=sources.federated("test",["eric","dblp"],1)

@@ -1,6 +1,14 @@
 __pycache__/
 *.pyc
-data/
-*.sqlite*
-.env
+.env*
 .DS_Store
+# Working files created by the START_HERE.md workflow. Never commit these:
+# candidates reach the repository only through `python -m opendiscovery.gitdesk submit`.
+.od-*
+/research*.json
+/review*.json
+/manifest*.json
+/result*.json
+*lease*.json
+/private-*/
+/*-package/
