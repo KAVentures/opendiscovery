@@ -53,7 +53,7 @@ The editor UI can also create coordinated research programs with selected record
 7. Grow a public contextual evidence graph. Every displayed claim and edge links to a published finding and paper. It represents reported claims, not established truths.
 8. Maintain local hash-chained event history. This detects some modification but is not an immutable ledger.
 
-The platform never asks for AI credentials, shares accounts or automatically consumes consumer subscription allowance. Contributors control their own sessions and must comply with provider terms.
+The browser workflow and [volunteer CLI](docs/AGENTS.md) support any authorized AI capable of returning structured JSON. The platform never asks for AI credentials, shares accounts or automatically consumes consumer subscription allowance. Contributors control their own sessions and must comply with provider terms.
 
 ## Docker (optional)
 
