@@ -1,12 +1,12 @@
 # Release gates
 
 ## Implemented and locally tested
-GitHub-native reservations, handoffs, candidate intake, review routing, editorial decisions, review dismissal and retraction; a private, invitation-only intake repository; portable private research packages with hash manifests and strict fields; mandatory structured self-verification; arithmetic sanity checks; 16 discipline profiles; 15 metadata adapters.
+GitHub-native reservations, handoffs, candidate intake, review routing, editorial decisions, review dismissal and retraction; public, labelled error reports; portable research packages with hash manifests and strict fields; mandatory structured self-verification; arithmetic sanity checks; 16 discipline profiles; 15 metadata adapters.
 
 ## Required before inviting the public
 - Run one harmless live submission from an account without write access, including fork creation, two reviews, editorial decision, merge and gate.
 - Protect `main` (require a pull request and the CI and intake checks) and enable GitHub private vulnerability reporting.
-- Decide who may join the private intake repository. Every collaborator there can read all packages and has write access, so editor decisions need a named editor. An organization-owned repository would allow finer roles.
+- Agree who contacts authors before a possible error is approved, and how long they get to reply.
 - Recruit at least two reviewers and an editor who is not the author. Each finding involves four distinct accounts.
 
 ## Required before relying on results

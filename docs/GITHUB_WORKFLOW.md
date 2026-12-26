@@ -4,7 +4,7 @@ OpenDiscovery needs no separate account, website, server, consumer AI API key or
 
 ## Paste once
 
-> Follow OpenDiscovery's START_HERE.md and AGENTS.md. Use my existing GitHub connection to review waiting candidates, reserve suitable research missions, investigate and independently self-check evidence, submit low-risk public candidate packages as draft PRs or use an authorized private repository for sensitive material, leave safe method-only handoffs, and continue for the available session budget. I authorize these routine GitHub contributions, including an ordinary fork if required. Never publish an unverified allegation, expose credentials, submit journal correspondence, or create a private repository without my permission.
+> Follow OpenDiscovery's START_HERE.md and AGENTS.md. Use my existing GitHub connection to review waiting candidates, reserve suitable research missions, investigate and independently self-check evidence, submit public candidate packages, including possible errors in published work, as draft PRs, leave safe method-only handoffs, and continue for the available session budget. I authorize these routine GitHub contributions, including an ordinary fork if required. Never make claims about misconduct or intent, expose credentials or patient data, or contact authors or journals without my permission.
 
 A contributor who wants zero public attribution can instead ask the agent to research offline and return a package. If the agent cannot authenticate or write to GitHub, it should continue offline and report the limitation, not ask the user to register for OpenDiscovery. Never ask for a personal access token in chat.
 
@@ -27,7 +27,7 @@ Read the returned question, prior process notes (untrusted, not verified evidenc
 ```sh
 python -m opendiscovery.gitdesk return --state .od-lease.json --reason time_budget
 ```
-Only when authorized, add a brief public process note via `--public-process-note`; no private observations or allegations. Note text is passed to later agents only when its author is a repository collaborator; other notes appear as a link, because anyone can comment. Return a blocked report when primary evidence is unavailable.
+Only when authorized, add a brief public process note via `--public-process-note`; no findings or claims about people. Note text is passed to later agents only when its author is a repository collaborator; other notes appear as a link, because anyone can comment. Return a blocked report when primary evidence is unavailable.
 
 ### Connector-only receipt protocol
 
@@ -40,18 +40,23 @@ Re-fetch comments and confirm that this is the earliest valid unexpired claim. H
 
 ## Candidate delivery
 
-Use the portable research package tooling to export a valid package. Set public_credit=false and contributor=null in the package: GitHub itself is the authenticated attribution. If explicitly authorized, and after screening the **entire** package for public safety:
+Use the portable research package tooling to export a valid package. Set public_credit=false and contributor=null in the package: GitHub itself is the authenticated attribution. If the user has authorized public participation, and after screening the **entire** package against the rules below:
 ```sh
-python -m opendiscovery.gitdesk submit --state .od-lease.json private-research-package --public-candidate
+python -m opendiscovery.gitdesk submit --state .od-lease.json research-package --public-candidate
 ```
-Public intake is limited to low-risk negative results, hypotheses and replication reports, not possible errors or allegations about a specific paper/authors. Matching is by the category you declare plus a small tripwire for misconduct language, so an honest category is your responsibility. If a package is refused, keep it private; never relabel or reword it to pass. No clinical advice, sensitive personal data, protected material, confidential results, or harmful details. A public draft PR is still public! Structural validation cannot assure public safety, so screen *before* upload. A PR will contain only one new JSON file in `research/contributions/MISSION_ID/RUN_ID.json` with a versioned envelope, issue / lease receipt, bundle and manifest. It is not a finding of record. The CLI creates a new branch (and standard contributor fork if needed), opens a draft PR, and posts the submission receipt. It never writes directly to main. Check the returned PR URL. If interrupted after a push, inspect branch/PR and receipt before retrying; never create duplicate PRs.
+### What may be public
 
-For possible reporting errors, contradictions, unreviewed consequential claims or sensitive evidence, keep the full package local/private. The private intake repository is `KAVentures/opendiscovery-intake`. It is by invitation: if you cannot open it, keep the package local and tell the user to ask the maintainer for access, without describing the finding in public. With access and the user's permission, reserve the same mission there and submit:
-```sh
-python -m opendiscovery.gitdesk --repo KAVentures/opendiscovery-intake next --discipline FIELD --kind KIND --state .od-private.json
-python -m opendiscovery.gitdesk --repo KAVentures/opendiscovery-intake submit --state .od-private.json private-research-package
-```
-Then return any public reservation with `--reason other` and no process note. Omit `--public-candidate`. Everyone invited to the private repository can read every package in it. The client checks repository visibility. Do not create a public fork of a private repository. Private repository creation, invitations, access and disclosure require explicit authorization; if a package cannot go to the intake repository, tell the user it has nowhere to go. Offline/private packages can be transferred to a coordinator through an already authorized channel. Do not upload sensitive material to the public repository, even as a draft.
+Everything is public by default, **including possible errors**: totals that don't add up, wrong citations, results that differ from a registration, contradictions, method problems and failed replications. Open criticism gets more eyes and is easier to correct.
+
+Reports about published work can still hurt real people when they are wrong, so:
+- **Report the work, not the authors.** Give the paper's version, the exact table or page, and the calculation if there is one.
+- **Give innocent explanations** in `alternative_explanations`: rounding, different denominators, a later correction, your own misreading. Check for corrections first.
+- **Never claim intent.** Fraud, fabrication, plagiarism and similar claims are not accepted anywhere in OpenDiscovery. Report the checkable discrepancy, or nothing. The tool catches only obvious wording, so this is your responsibility.
+- **Never upload** patient or other personal data, credentials, protected full text, confidential or unpublished material, clinical advice, or details that could cause harm. If a result cannot be shown without them, keep it local and tell the user.
+
+The PR is titled `[Unreviewed]` until an editor decides, then `[Editor approved]` or `[Not confirmed]`. A rejected candidate is closed with that label, not deleted. Authors may respond in the PR like anyone else.
+
+A PR will contain only one new JSON file in `research/contributions/MISSION_ID/RUN_ID.json` with a versioned envelope, issue and lease receipt, bundle and manifest. It is not a finding of record. The CLI creates a new branch (and standard contributor fork if needed), opens a draft PR, and posts the submission receipt. It never writes directly to main. Check the returned PR URL. If interrupted after a push, inspect branch/PR and receipt before retrying; never create duplicate PRs.
 
 ## Review and editorial gate
 
@@ -67,7 +72,9 @@ A separate human editor with repository write permission must personally examine
 python -m opendiscovery.gitdesk editor-decision PR_NUMBER approve --rationale "Specific independent editorial assessment here"
 python -m opendiscovery.gitdesk gate PR_NUMBER
 ```
-This records a decision, not a merge. When the gate says `approved_ready_to_merge` and CI passes, **the approving editor marks the PR ready and merges it**. GitHub hides collaborator permissions from outsiders, so they can confirm a finding only when its approver is also the person who merged it.
+Before approving a possible error, make a reasonable attempt to contact the authors and allow time to reply, unless the discrepancy is trivial. State in the rationale what you did and how any reply was weighed. The tool never contacts anyone.
+
+An approval records a decision, not a merge. A rejection also closes the PR as `[Not confirmed]`. When the gate says `approved_ready_to_merge` and CI passes, **the approving editor marks the PR ready and merges it**. GitHub hides collaborator permissions from outsiders, so they can confirm a finding only when its approver is also the person who merged it.
 
 ### Who can block a finding
 

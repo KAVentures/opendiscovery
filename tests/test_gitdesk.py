@@ -82,11 +82,15 @@ class FakeGitHub:
             self.id += 1
             n, (repo, branch, path) = self.id, self.last
             self.blobs[repo, f"head{n}", path] = self.blobs[self.last]
-            self.prs[n] = {"number": n, "html_url": f"https://github.com/p/{n}", "user": {"login": self.me}, "created_at": self.tick(), "state": "open", "merged": False, "draft": data["draft"], "path": path, "head": {"sha": f"head{n}", "repo": {"full_name": repo}}}
+            self.prs[n] = {"number": n, "html_url": f"https://github.com/p/{n}", "user": {"login": self.me}, "created_at": self.tick(), "state": "open", "merged": False, "draft": data["draft"], "path": path, "title": data["title"], "body": data["body"], "head": {"sha": f"head{n}", "repo": {"full_name": repo}}}
             return self.prs[n]
         if m := re.fullmatch(r"pulls/(\d+)/files", rest):
             return [[{"filename": self.prs[int(m[1])]["path"], "status": "added"}]]
         if m := re.fullmatch(r"pulls/(\d+)", rest):
+            if writing:
+                if self.me not in self.writers:
+                    raise g.DeskError("forbidden", 403)
+                self.prs[int(m[1])].update(data)
             pr = copy.deepcopy(self.prs[int(m[1])])
             if pr["head"]["repo"]["full_name"] in self.gone:
                 pr["head"]["repo"] = None
@@ -112,11 +116,11 @@ class Desk(unittest.TestCase):
         self.hub.me = who
         return self
 
-    def submit(self, who="alice"):
+    def submit(self, who="alice", **result):
         self.as_(who)
         state = g.choose(g.DEFAULT, "general", "replication")
-        b = bundle()
-        return g.create_pr(state, b, research.seal(b), True)["pr"]
+        b = bundle(**result)
+        return g.create_pr(state, b, research.seal(b))["pr"]
 
     def review(self, n, who, provider="B", verdict="support"):
         self.as_(who)
@@ -203,8 +207,8 @@ class Reservations(Desk):
 class Packages(unittest.TestCase):
     state = {"mission_id": MISSION, "issue": 5, "lease": 2}
 
-    def seal(self, b, public=True):
-        return g.envelope(self.state, b, research.seal(b), public)
+    def seal(self, b):
+        return g.envelope(self.state, b, research.seal(b))
 
     def test_path(self):
         e = self.seal(bundle())
@@ -221,15 +225,16 @@ class Packages(unittest.TestCase):
             with self.assertRaisesRegex(g.DeskError, "discipline"):
                 self.seal(b)
 
-    def test_errors_are_private_only(self):
-        b = bundle(category="numerical")
-        with self.assertRaisesRegex(g.DeskError, "private"):
+    def test_every_category_can_be_public(self):
+        for category in g.core.CATEGORIES:
+            b = bundle(category=category)
+            if category == "negative_result":
+                b["result"]["self_verification"]["disposition"] = "negative"
             self.seal(b)
-        self.seal(b, public=False)
 
     def test_allegation_tripwire(self):
         for claim in ("The authors of this paper fabricated their dataset.", "This shows research misconduct by the group.", "The lab falsified the reported results."):
-            with self.assertRaisesRegex(g.DeskError, "allegation"):
+            with self.assertRaisesRegex(g.DeskError, "intent"):
                 self.seal(bundle(category="hypothesis", claim=claim))
         for claim in ("Fabricated nanowires show higher conductivity.", "A fraud detection benchmark was reconstructed.", "This is a falsifiable hypothesis about results."):
             self.seal(bundle(category="hypothesis", claim=claim))
@@ -249,6 +254,30 @@ class Gate(Desk):
         self.assertEqual(self.status(n), "approved_ready_to_merge")
         self.hub.merge(n)
         self.assertEqual(self.status(n), "published")
+
+    def test_error_reports_are_labelled_at_every_stage(self):
+        n = self.submit(category="numerical")
+        pr = self.hub.prs[n]
+        self.assertEqual(pr["title"], f"[Unreviewed] possible discrepancy: {MISSION}")
+        for text in ("may be wrong", "no claim about its cause", "welcome to respond"):
+            self.assertIn(text, pr["body"])
+        self.review(n, "bob")
+        self.review(n, "carol", "C")
+        self.as_("owner")
+        g.editorial(g.DEFAULT, n, "approve", NOTE)
+        self.assertTrue(pr["title"].startswith("[Editor approved]"))
+        self.hub.merge(n)
+        self.assertEqual(self.status(n), "published")
+
+    def test_rejected_candidate_is_closed_as_not_confirmed(self):
+        n = self.submit(category="numerical")
+        self.review(n, "bob", verdict="reject")
+        self.as_("owner")
+        g.editorial(g.DEFAULT, n, "reject", NOTE)
+        pr = self.hub.prs[n]
+        self.assertEqual((pr["state"], self.status(n)), ("closed", "rejected"))
+        self.assertTrue(pr["title"].startswith("[Not confirmed]"))
+        self.assertIn("Do not cite", pr["body"])
 
     def test_merge_alone_is_not_publication(self):
         n = self.submit()

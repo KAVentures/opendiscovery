@@ -2,7 +2,7 @@ __pycache__/
 *.pyc
 .env*
 .DS_Store
-# Private research work created by the START_HERE.md workflow. Never commit these:
+# Working files created by the START_HERE.md workflow. Never commit these:
 # candidates reach the repository only through `python -m opendiscovery.gitdesk submit`.
 .od-*
 /research*.json

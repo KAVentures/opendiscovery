@@ -1,4 +1,4 @@
-"""Portable, private-by-default research packages: no account, server or model API needed."""
+"""Portable research packages: no account, server or model API needed."""
 import argparse, datetime as dt, json, uuid
 from pathlib import Path
 from . import core, disciplines, sources, verification
@@ -65,7 +65,7 @@ def check_package(path):
 def export_package(b,out):
     m=seal(b);p=Path(out);p.mkdir(mode=0o700,parents=True,exist_ok=False)
     write(p/"research.json",b);write(p/"manifest.json",m)
-    (p/"README.md").write_text("# OpenDiscovery research package\n\nUNREVIEWED — private candidate, not an established discovery.\n\nValidate with the originating OpenDiscovery revision: `python -m opendiscovery.research verify PATH`. Review the actual sources independently. No names or allegations should be published without consent and editorial approval.\n",encoding="utf-8")
+    (p/"README.md").write_text("# OpenDiscovery research package\n\nUNREVIEWED candidate, not an established discovery.\n\nValidate with the originating OpenDiscovery revision: `python -m opendiscovery.research verify PATH`. Review the actual sources independently. Describe published work, not its authors, and make no claim about misconduct or intent.\n",encoding="utf-8")
     (p/".gitignore").write_text(".env*\n*token*\n*lease*\n.od-*\n__pycache__/\n",encoding="utf-8")
     return m
 def template(title,question,field,kind):
