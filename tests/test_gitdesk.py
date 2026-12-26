@@ -2,7 +2,7 @@
 import copy, datetime as dt, json, os, re, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-from opendiscovery import gitdesk as g, intake_check, research
+from opendiscovery import gitdesk as g, intake_check, publish, research
 from test_research import fixture
 
 NOTE = "Synthetic independent editorial decision only."
@@ -18,13 +18,14 @@ class FakeGitHub:
         self.clock = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
         self.issues = {i + 1: m for i, m in enumerate(g.missions())}
         self.comments, self.prs, self.blobs = {}, {}, {}
+        self.posted = {}  # issues opened through the API
 
     def tick(self):
         self.clock += dt.timedelta(seconds=1)
         return self.clock.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def issue(self, n):
-        return {"number": n, "body": g.marker(self.issues[n]), "author_association": "OWNER"}
+        return self.posted.get(n) or {"number": n, "body": g.marker(self.issues[n]), "author_association": "OWNER", "comments": len(self.comments.get(n, []))}
 
     def blob(self, repo, ref, path):
         if repo in self.gone or (repo, ref, path) not in self.blobs:
@@ -58,9 +59,15 @@ class FakeGitHub:
             thread.append({"id": self.id, "user": {"login": self.me}, "created_at": now, "updated_at": now, "body": data["body"], "html_url": f"https://github.com/c/{self.id}", "author_association": "OWNER" if self.me in self.writers else "NONE"})
             return copy.deepcopy(thread[-1])
         if m := re.fullmatch(r"issues/(\d+)", rest):
+            if writing:
+                self.posted[int(m[1])].update(data)
             return self.issue(int(m[1]))
         if rest == "issues":
-            return [[self.issue(n) for n in self.issues]]
+            if writing:
+                self.id += 1
+                self.posted[self.id] = {"number": self.id, "author_association": "NONE", "user": {"login": self.me, "type": "Bot" if self.me == g.BOT else "User"}, **data}
+                return self.posted[self.id]
+            return [[self.issue(n) for n in [*self.issues, *self.posted]]]
         if m := re.fullmatch(r"collaborators/(.+)/permission", rest):
             if self.me not in self.writers:
                 raise g.DeskError("Must have push access", 403)
@@ -78,7 +85,7 @@ class FakeGitHub:
             return self.blob(repo, query.removeprefix("ref=") or None, path)
         if rest == "pulls":
             if not writing:
-                return [[p for p in self.prs.values() if p["state"] == "open"]]
+                return [[p for p in self.prs.values() if p["state"] == "open" or "state=all" in query]]
             self.id += 1
             n, (repo, branch, path) = self.id, self.last
             self.blobs[repo, f"head{n}", path] = self.blobs[self.last]
@@ -88,7 +95,7 @@ class FakeGitHub:
             return [[{"filename": self.prs[int(m[1])]["path"], "status": "added"}]]
         if m := re.fullmatch(r"pulls/(\d+)", rest):
             if writing:
-                if self.me not in self.writers:
+                if self.me not in self.writers | {g.BOT}:
                     raise g.DeskError("forbidden", 403)
                 self.prs[int(m[1])].update(data)
             pr = copy.deepcopy(self.prs[int(m[1])])
@@ -144,22 +151,42 @@ class Desk(unittest.TestCase):
 
 
 class Reservations(Desk):
-    def test_first_claim_wins_and_expires(self):
-        self.as_("a"), g.note(g.DEFAULT, 1, {"action": "claim"})
-        self.as_("b"), g.note(g.DEFAULT, 1, {"action": "claim"})
-        cs = self.hub.comments[1]
-        lease = cs[0]["id"]
-        self.assertEqual(g.replay(cs)["current"]["actor"], "a")
-        self.as_("b"), g.note(g.DEFAULT, 1, {"action": "return", "lease": lease})
-        self.assertEqual(g.replay(cs)["current"]["actor"], "a")
-        self.assertIsNone(g.replay(cs, g.utc() + dt.timedelta(days=2))["current"])
-        self.as_("a"), g.note(g.DEFAULT, 1, {"action": "return", "lease": lease})
-        self.assertIsNone(g.replay(cs)["current"])
+    def holders(self, now=None):
+        return [x["actor"] for x in g.replay(self.hub.comments[1], now)["active"]]
+
+    def test_mission_is_shared_up_to_the_limit(self):
+        people = [f"p{i}" for i in range(g.SLOTS + 1)]
+        for who in people + people[:1]:
+            self.as_(who), g.note(g.DEFAULT, 1, {"action": "claim"})
+        self.assertEqual(self.holders(), people[:-1])
+        self.assertFalse(next(b for b in g.board(g.DEFAULT) if b["issue"] == 1)["available"])
+        lease = self.hub.comments[1][0]["id"]
+        self.as_("p1"), g.note(g.DEFAULT, 1, {"action": "return", "lease": lease})
+        self.assertEqual(self.holders(), people[:-1])  # nobody can release another person's place
+        self.as_("p0"), g.note(g.DEFAULT, 1, {"action": "return", "lease": lease})
+        self.as_(people[-1]), g.note(g.DEFAULT, 1, {"action": "claim"})
+        self.assertEqual(self.holders(), people[1:])
+        self.assertEqual(self.holders(g.utc() + dt.timedelta(days=2)), [])
+
+    def test_people_are_spread_across_missions(self):
+        picks = [self.as_(f"p{i}") and g.choose(g.DEFAULT)["mission_id"] for i in range(8)]
+        self.assertEqual(len(set(picks)), 8)
+
+    def test_two_people_can_submit_to_one_mission(self):
+        for who in ("alice", "zoe"):
+            self.as_(who)
+            self.leases = getattr(self, "leases", []) + [g.choose(g.DEFAULT, "general", "replication")]
+        self.assertEqual(self.leases[1]["others_working"], 1)
+        for who, state in zip(("alice", "zoe"), self.leases):
+            self.as_(who)
+            b = bundle()
+            n = g.create_pr(state, b, research.seal(b))["pr"]
+            self.assertEqual(self.status(n), "needs_review")
 
     def test_edited_receipts_ignored(self):
         g.note(g.DEFAULT, 1, {"action": "claim"})
         self.hub.comments[1][0]["updated_at"] = "2099-01-01T00:00:00Z"
-        self.assertIsNone(g.replay(self.hub.comments[1])["current"])
+        self.assertEqual(self.holders(), [])
 
     def test_heartbeat_capped_at_72_hours(self):
         start = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
@@ -168,7 +195,7 @@ class Reservations(Desk):
             t = (start + dt.timedelta(hours=hours)).isoformat()
             return {"id": i, "user": {"login": "a"}, "created_at": t, "updated_at": t, "body": g.message(payload)}
         cs = [at(0, 1, {"action": "claim"})] + [at(h, 2 + h, {"action": "heartbeat", "lease": 1}) for h in (20, 40, 60)]
-        self.assertEqual(g.replay(cs, start + dt.timedelta(hours=61))["current"]["expires"], start + dt.timedelta(hours=72))
+        self.assertEqual(g.replay(cs, start + dt.timedelta(hours=61))["active"][0]["expires"], start + dt.timedelta(hours=72))
 
     def test_one_reservation_per_account(self):
         first = g.choose(g.DEFAULT)
@@ -200,8 +227,6 @@ class Reservations(Desk):
         self.as_("dave")
         packet = g.choose(g.DEFAULT, "general", "replication")
         self.assertEqual(packet["existing_candidates"], [{"pr": n, "author": "alice"}])
-        self.as_("erin")
-        self.assertNotEqual(g.choose(g.DEFAULT)["mission_id"], MISSION)
 
 
 class Packages(unittest.TestCase):
@@ -452,6 +477,103 @@ class ReviewQueue(Desk):
         rows = {r["pr"]: r["status"] for r in g.candidates(g.DEFAULT)}
         self.assertEqual(rows[n], "invalid")
         self.assertIn("needs_review", rows.values())
+
+
+    def test_outage_is_not_reported_as_an_invalid_candidate(self):
+        self.submit()
+        with patch.object(g, "get_candidate", side_effect=g.DeskError("rate limited", 403)), self.assertRaises(g.DeskError):
+            g.candidates(g.DEFAULT)
+
+    def test_unchecked_leads_come_first(self):
+        first, second = self.submit(), self.submit("zoe")
+        self.review(first, "bob")
+        self.as_("dave")
+        self.assertEqual(g.next_review(g.DEFAULT)["pr"], second)
+
+
+class Publishing(Desk):
+    def setUp(self):
+        super().setUp()
+        p = patch.object(publish.time, "sleep")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def board(self):
+        self.as_(g.BOT)
+        return self.hub.posted[publish.publish_leads(g.DEFAULT)]["body"]
+
+    def test_leads_move_through_the_levels(self):
+        n = self.submit(claim="Synthetic claim pinging @someone with [a link](https://example.org).")
+        for act, section, label in (
+            (lambda: None, "Unreviewed leads", "Unreviewed"),
+            (lambda: self.review(n, "bob"), "Checked leads", "Checked"),
+            (lambda: self.review(n, "dan", "D", "uncertain"), "Disputed", "Disputed"),
+        ):
+            act()
+            body = self.board()
+            self.assertIn(f"## {section} (1)", body)
+            self.assertEqual(body.count("\n## "), 1)
+            self.assertTrue(self.hub.prs[n]["title"].startswith(f"[{label}]"))
+        self.assertNotIn("@someone", body)
+        self.assertNotIn("https://", body)
+        self.as_("owner"), g.dismiss(g.DEFAULT, n, "dan", NOTE)
+        self.review(n, "carol", "C")
+        self.as_("owner"), g.editorial(g.DEFAULT, n, "approve", NOTE)
+        self.hub.merge(n)
+        self.assertIn("## Findings (1)", self.board())
+        self.assertEqual(len(self.hub.posted), 1)  # one board, updated in place
+
+    def test_withdrawn_results_are_not_listed(self):
+        n = self.submit()
+        self.hub.prs[n]["state"] = "closed"
+        self.assertIn("No results yet", self.board())
+
+    def test_missions_get_one_issue_each(self):
+        self.hub.issues = {1: MISSION}
+        self.as_(g.BOT)
+        made = publish.publish_missions(g.DEFAULT)
+        self.assertEqual(len(made), len(g.missions()) - 1)
+        self.assertEqual(publish.publish_missions(g.DEFAULT), [])
+        self.assertEqual(set(g.issues(g.DEFAULT)), set(g.missions()))
+
+    def test_only_trusted_issues_count(self):
+        self.hub.issues = {}
+        self.as_("mallory")
+        g.post(f"repos/{g.DEFAULT}/issues", {"title": "x", "body": g.marker(MISSION)})
+        self.assertEqual(g.issues(g.DEFAULT), {})
+
+
+class Missions(Desk):
+    good = {"id": "synthetic-follow-up", "discipline": "physics", "kind": "discovery", "question": "Does this synthetic question have enough text to be useful?", "check": "Rerun the synthetic fixture.", "from_pr": 7}
+
+    def test_shipped_missions_are_valid(self):
+        listed = research.read(g.ROOT / "research/missions.json")
+        self.assertEqual(len({m["id"] for m in listed}), len(listed))
+        self.assertEqual({m["discipline"] for m in listed}, set(g.disciplines.REGISTRY))
+        for m in g.missions().values():
+            g.validate_mission({"check": "Early missions have no check text.", **m})
+
+    def test_proposal(self):
+        n = g.propose(g.DEFAULT, self.good)["pr"]
+        self.assertEqual(self.hub.prs[n]["path"], "research/missions/synthetic-follow-up.json")
+        Gate.intake(self, n)
+        self.assertEqual(g.candidates(g.DEFAULT), [])
+
+    def test_bad_proposals_refused(self):
+        for change in ({"id": MISSION}, {"id": "../escape-path"}, {"question": "Too short"}, {"kind": "review"}, {"extra": 1}, {"from_pr": True},
+                       {"question": "Did the authors of this paper commit research misconduct?"}):
+            with self.assertRaises(ValueError, msg=change):
+                g.propose(g.DEFAULT, {**self.good, **change})
+        with self.assertRaises(g.DeskError):
+            g.validate_proposal(self.good, "research/missions/other-name.json")
+
+    def test_accepted_proposal_joins_the_queue(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "research/missions").mkdir(parents=True)
+            (Path(d) / "research/missions.json").write_text("[]")
+            (Path(d) / "research/missions/synthetic-follow-up.json").write_text(json.dumps(self.good))
+            with patch.object(g, "ROOT", Path(d)):
+                self.assertEqual(g.missions(), {self.good["id"]: self.good})
 
 
 class Permission(unittest.TestCase):

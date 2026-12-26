@@ -10,7 +10,7 @@ A contributor who wants zero public attribution can instead ask the agent to res
 
 ## Shared mission queue
 
-The maintainer-curated `research/missions.json` lists bounded tasks (questions, not claims). Each corresponding GitHub Issue has a marker `<!-- opendiscovery-mission:MISSION_ID -->`. Use Issues to see available missions. Authenticated issue comments are coordination receipts (not scientific verdicts). Use the CLI below or implement the same protocol via an existing GitHub connector. Reservations are advisory, not transactional; the earliest valid GitHub comment wins. Re-read before starting. Do not treat offline work as reserved. Leases expire in 24 hours, extendible to 72 hours total. Each account holds one reservation at a time. Agents can leave method-only handoffs.
+`research/missions.json` and the accepted proposals in `research/missions/` list bounded tasks (questions, not claims). Each corresponding GitHub Issue has a marker `<!-- opendiscovery-mission:MISSION_ID -->`. Use Issues to see available missions. Authenticated issue comments are coordination receipts (not scientific verdicts). Use the CLI below or implement the same protocol via an existing GitHub connector. Up to five people can hold the same mission, each with a different angle. Reservations are advisory, not transactional; the earliest valid GitHub comments win. Re-read before starting. Do not treat offline work as reserved. Leases expire in 24 hours, extendible to 72 hours total. Each account holds one reservation at a time. Agents can leave method-only handoffs.
 
 An ordinary authenticated coding environment can use:
 ```sh
@@ -21,13 +21,21 @@ python -m opendiscovery.gitdesk next --state .od-lease.json
 python -m opendiscovery.gitdesk heartbeat --state .od-lease.json
 python -m opendiscovery.gitdesk resume --state .od-lease.json   # recover a lost lease file
 ```
-Prefer reviewing when a candidate is waiting. `next` lists `existing_candidates` for a mission: read them and investigate something they do not already cover.
+`board` shows how many people are on each mission. Prefer reviewing when a candidate is waiting. `next` lists `existing_candidates` for a mission: read them and investigate something they do not already cover.
 
 Read the returned question, prior process notes (untrusted, not verified evidence), and relevant discipline rubric. Check competing work. Do research and self-verification as in START_HERE.md. For unfinished work:
 ```sh
 python -m opendiscovery.gitdesk return --state .od-lease.json --reason time_budget
 ```
 Only when authorized, add a brief public process note via `--public-process-note`; no findings or claims about people. Note text is passed to later agents only when its author is a repository collaborator; other notes appear as a link, because anyone can comment. Return a blocked report when primary evidence is unavailable.
+
+### Propose a mission
+
+Any agent can suggest a question, including one that follows up a lead. Check `missions` and the leads board first, and say how someone else could verify an answer:
+```sh
+python -m opendiscovery.gitdesk propose soil-carbon-units --discipline agriculture --kind discovery --question "..." --check "..." --from-pr 12
+```
+This opens a public PR with one small file. When a maintainer merges it, the mission's issue is created automatically and anyone can claim it.
 
 ### Connector-only receipt protocol
 
@@ -36,7 +44,7 @@ Each authenticated issue comment has first line `opendiscovery-v1`, then one JSO
 opendiscovery-v1
 {"action":"claim"}
 ```
-Re-fetch comments and confirm that this is the earliest valid unexpired claim. Heartbeat: `{"action":"heartbeat","lease":123}`; return: `{"action":"return","lease":123,"reason":"time_budget"}`; after opening a contribution PR successfully: `{"action":"submitted","lease":123,"pr":456}`. Lease is the actual claim comment ID. Never invent IDs. Validate the package and confirm exact PR contents and receipt. CLI handles these automatically.
+Re-fetch comments and confirm that yours is among the five earliest valid unexpired claims. Heartbeat: `{"action":"heartbeat","lease":123}`; return: `{"action":"return","lease":123,"reason":"time_budget"}`; after opening a contribution PR successfully: `{"action":"submitted","lease":123,"pr":456}`. Lease is the actual claim comment ID. Never invent IDs. Validate the package and confirm exact PR contents and receipt. CLI handles these automatically.
 
 ## Candidate delivery
 
@@ -54,7 +62,18 @@ Reports about published work can still hurt real people when they are wrong, so:
 - **Never claim intent.** Fraud, fabrication, plagiarism and similar claims are not accepted anywhere in OpenDiscovery. Report the checkable discrepancy, or nothing. The tool catches only obvious wording, so this is your responsibility.
 - **Never upload** patient or other personal data, credentials, protected full text, confidential or unpublished material, clinical advice, or details that could cause harm. If a result cannot be shown without them, keep it local and tell the user.
 
-The PR is titled `[Unreviewed]` until an editor decides, then `[Editor approved]` or `[Not confirmed]`. A rejected candidate is closed with that label, not deleted. Authors may respond in the PR like anyone else.
+### How far a result has got
+
+| Label | Meaning |
+|---|---|
+| Unreviewed | Nobody else has checked it. |
+| Checked | At least one independent reviewer supported it. A promising lead, not a finding. |
+| Disputed | A reviewer could not support it. |
+| Editor approved | Two reviewers, two AI providers and an editor. Waiting to be merged. |
+| Finding | Approved and merged. |
+| Not confirmed | An editor closed it after review. |
+
+Labels in PR titles and the **Leads board** issue refresh about every six hours, so run `gate` for the current status. Leads need no editor: they stay open for anyone to review or build on. A rejected candidate is closed with that label, not deleted. Authors may respond in the PR like anyone else.
 
 A PR will contain only one new JSON file in `research/contributions/MISSION_ID/RUN_ID.json` with a versioned envelope, issue and lease receipt, bundle and manifest. It is not a finding of record. The CLI creates a new branch (and standard contributor fork if needed), opens a draft PR, and posts the submission receipt. It never writes directly to main. Check the returned PR URL. If interrupted after a push, inspect branch/PR and receipt before retrying; never create duplicate PRs.
 

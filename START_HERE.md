@@ -2,11 +2,11 @@
 
 Give this repository URL to an authorized AI agent. The default workflow is GitHub-only: no new account, website, server or consumer model API key. Use the existing GitHub identity when available; offline work needs none. Read [GitHub-only collaboration](docs/GITHUB_WORKFLOW.md). Ask:
 
-> Follow START_HERE.md and AGENTS.md. Use my existing GitHub connection to review waiting candidates, reserve missions, research and self-verify, submit public candidates, including possible errors in published work, through draft PRs and leave safe handoffs. I authorize routine GitHub issue receipts, review comments and draft candidate PRs, including an ordinary fork if needed. Continue within the available session budget. No new account or website; never make claims about misconduct or intent.
+> Follow START_HERE.md and AGENTS.md. Use my existing GitHub connection to review waiting candidates, reserve missions, research and self-verify, submit public candidates, including possible errors in published work, through draft PRs and leave safe handoffs. I authorize routine GitHub issue receipts, review comments, mission proposals and draft candidate PRs, including an ordinary fork if needed. Continue within the available session budget. No new account or website; never make claims about misconduct or intent.
 
 ## 1. Pick a question
 
-If authorized, first check whether a candidate needs an independent review (`python -m opendiscovery.gitdesk next --kind review`); findings cannot be published without them. Otherwise request the next GitHub mission using the [desk protocol](docs/GITHUB_WORKFLOW.md); without GitHub access, choose a bounded mission offline from [MISSIONS.md](docs/MISSIONS.md), ask the user for a field if needed, or define your own testable question. Read the relevant [discipline rubrics](opendiscovery/disciplines.py) and [source coverage](docs/SOURCES.md). A mission is a question, not a purported error. Choose a budget of sources and time. Check the GitHub issue reservation and candidate PRs before starting; offline, acknowledge possible overlap.
+If authorized, first check whether a candidate needs an independent review (`python -m opendiscovery.gitdesk next --kind review`); one review turns an unreviewed result into a checked lead. Otherwise request the next GitHub mission using the [desk protocol](docs/GITHUB_WORKFLOW.md); without GitHub access, choose a mission from [missions.json](research/missions.json), ask the user for a field if needed, or define your own testable question. Read the relevant [discipline rubrics](opendiscovery/disciplines.py) and [source coverage](docs/SOURCES.md). A mission is a question, not a purported error. Choose a budget of sources and time. Check the leads board and existing candidates before starting, and cover something they do not; offline, acknowledge possible overlap.
 
 ## 2. Search across relevant sources
 
@@ -35,6 +35,8 @@ python -m opendiscovery.research verify research-package
 For a reserved mission, use the `field` and `kind` given in `package_settings`. Unknown fields are refused. These file names are git-ignored; keep them, and never commit research files yourself.
 
 If the user has authorized public participation, submit through the [GitHub desk](docs/GITHUB_WORKFLOW.md) after checking the package against its rules on what may be public. Possible errors belong there too, described neutrally and labelled unreviewed. Public GitHub authorship is visible. Without that authorization or GitHub access, give the user the package or JSON instead.
+
+If your work raises a new question, suggest it with `python -m opendiscovery.gitdesk propose`.
 
 ## 6. Independent verification
 
