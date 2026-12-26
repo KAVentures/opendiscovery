@@ -3,7 +3,7 @@ import contextlib, json, os, re, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
-from . import core as s, sources, disciplines, planner
+from . import core as s, sources, disciplines, planner, coordination
 STATIC=Path(__file__).parent/"static"
 RATE={}; LOCK=threading.Lock()
 class Handler(BaseHTTPRequestHandler):
@@ -47,6 +47,8 @@ class Handler(BaseHTTPRequestHandler):
             print("Internal error:",type(e).__name__,flush=True);self.send(500,{"error":"Internal server error"})
     def route(self,c,u,m,p,d,q):
         if m=="GET":
+            if p=="/api/desk":return coordination.desk(c)
+            if p=="/api/admin/coordination":return coordination.inbox(c,u)
             if p=="/api/overview":return s.public_stats(c)
             if p=="/api/disciplines":return disciplines.all_disciplines()
             if p=="/api/sources":return sources.providers()
@@ -79,6 +81,12 @@ class Handler(BaseHTTPRequestHandler):
             raise s.Error("Not found",404)
         if p=="/api/register":return s.register(c,d)
         if p=="/api/privacy":s.privacy(c,u,d);return {"ok":True}
+        if p=="/api/desk/next":return coordination.next_task(c,u,d)
+        if p=="/api/desk/heartbeat":return coordination.heartbeat(c,u,d)
+        if p=="/api/desk/split":return coordination.propose_split(c,u,d)
+        if p=="/api/admin/handoff":return coordination.moderate(c,u,d)
+        if p=="/api/admin/split":return coordination.split_decision(c,u,d)
+        if p=="/api/admin/reopen-parent":return coordination.reopen_parent(c,u,d)
         if p=="/api/claim":return s.claim(c,u,d.get("id"))
         if p=="/api/resume":
             s.require(u)
@@ -91,13 +99,7 @@ class Handler(BaseHTTPRequestHandler):
         if p=="/api/submit":return s.submit(c,u,d)
         if p=="/api/submit-bundle":return s.receive_bundle(c,u,d)
         if p=="/api/admin/bundle-decision":return s.admit_bundle(c,u,d)
-        if p=="/api/release":
-            s.require(u)
-            with s.tx(c):
-                changed=c.execute("UPDATE tasks SET state='open',assignee=NULL,lease=NULL,expires=NULL WHERE id=? AND assignee=? AND state='leased'",(d.get("id"),u["id"])).rowcount
-                if not changed:raise s.Error("No active lease",409)
-                s.event(c,"release",d["id"],u["id"],{})
-            return {"ok":True}
+        if p=="/api/release":return coordination.give_back(c,u,d)
         if p=="/api/response":
             s.require(u); id=d.get("id")
             with s.tx(c):

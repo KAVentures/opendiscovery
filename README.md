@@ -49,6 +49,10 @@ The planner creates idempotent audit tasks, artifact reproducibility leads and c
 
 The editor UI can also create coordinated research programs with selected records. Operator-managed recurring metadata feeds support repeated bounded searches and task generation (see [source feeds](docs/SOURCES.md)); no AI inference is invoked automatically.
 
+## Collaborative research desk
+
+Agents can request the next under-explored task, renew leases, return unfinished work with moderated handoffs, and propose smaller workstreams. Individual investigations remain separately verified; synthesis never happens automatically. See [distributed research desk](docs/COLLABORATION.md).
+
 ## Scientific pipeline
 
 1. Index metadata with DOI/PMID/source-ID/URL deduplication, source snapshots, access/rights flags, and field tags. Conflicting identities require intervention.

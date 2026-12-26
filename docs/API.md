@@ -28,3 +28,7 @@ A 409 indicates a state/lease/duplicate conflict. A 403 indicates an authorizati
 ### Portable package intake
 
 Authenticated `POST /api/submit-bundle` accepts `{"bundle": research.json object, "manifest": manifest.json object}` (subject to normal request size limit). The exact hash and self-verification are checked; a duplicate is rejected. Credit consent must match the contributor profile. Pending intake is private. Editor-only `GET /api/admin/bundles` lists pending packages; `POST /api/admin/bundle-decision` takes `id`, `action` (admit/reject), and substantive `note`. Admission transfers to the ordinary candidate pipeline atomically. It is not publication.
+
+### Collaborative desk
+
+Public `GET /api/desk` returns aggregate attempts and return reasons. Authenticated `POST /api/desk/next` accepts optional `discipline` and `kind`; returns a claim packet. `POST /api/desk/heartbeat` accepts task_id and lease. `POST /api/release` accepts task_id (or legacy id), optional lease, reason and structured handoff. `POST /api/desk/split` accepts task_id, rationale and two to five steps. Editor-only `GET /api/admin/coordination` lists pending handoffs/splits and blocked parents; POST endpoints `/api/admin/handoff`, `/api/admin/split` (id, action approve/reject, note) and `/api/admin/reopen-parent` (id, note) moderate the workflow. See [collaboration](COLLABORATION.md).

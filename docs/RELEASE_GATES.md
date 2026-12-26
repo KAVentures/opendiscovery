@@ -2,6 +2,8 @@
 ## Implemented and locally tested
 Fifteen metadata adapters (six previously live-smoke-tested; newer endpoints have mixed live results and need further validation); portable private research packages with hash manifests and moderated intake; mandatory self-verification for candidate and review submissions; recurring metadata feed runner; 16 extensible discipline profiles; source snapshots; cross-field planner; research programs; arithmetic sanity checks; persistent metadata; tasks/leases; audit/discovery/replication/citation task protocols; evidence validation and integer recomputation; independent-account review; explicit manual editorial state transitions; optional identity credit; contextual claim/relationship indexing; private responses; draft publication bundle; contributor statements; test suite; Docker and CI definitions.
 
+The collaborative desk additionally tracks leases, attempt outcomes, moderation of handoffs, workstream decomposition and contributor lineage. Shared-instance coordination is implemented; cross-instance synchronization, identity verification and distributed load testing remain future work.
+
 ## Required before public service
 - Validate live adapters across representative queries, page safely with persistent cursors, validate provider license field behavior and enforce provider-specific quotas across users. Operate the feed runner with a scheduler; add large-scale backfill ingestion.
 - Deploy behind HTTPS and production application server/gateway; authentication recovery/rotation, verified ORCID or OAuth, identity abuse controls, quotas, CSRF/SSRF review, database backups/restore, external audit logs, dependency and penetration testing.
